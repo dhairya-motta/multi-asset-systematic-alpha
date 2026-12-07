@@ -134,10 +134,11 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ## 6. Production MetaTrader 5 Execution Engine & Reproducibility
 
-- **Live Multi-Symbol MQL5 EA (`0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) executes all 10 engines autonomously across broker symbol aliases (`USTEC/NAS100`, `DE40/GER40`, `US500/SPX500`, `JP225/JPN225`, `XAUUSD`, `EURUSD`), enforces bar-based time exits (`CheckBarMaxHold`), and triggers an equity circuit-breaker flatten at `-$4,500` intra-day floating drawdown.
+- **Live Multi-Symbol MQL5 EA (`v4.10`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) executes all 10 engines autonomously across broker symbol aliases (`USTEC/NAS100`, `DE40/DAX30/GER40`, `US500/SPX500/SP500`, `JP225/JPN225`, `XAUUSD`, `EURUSD`), enforces **`Rule B` anti-hedging** (no same-symbol or cross-index opposite trades), `±5 min` MT5 Economic Calendar news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily circuit breaker (`-$3,600` default for The5ers `4%` daily limit), `OrderCalcMargin` check, and spread-to-SL rollover filtering.
 
 ```bash
 pip install -r requirements.txt
+python scripts/run_the5ers_rule_b_audit.py          # The5ers High Stakes + Rule B (1H Ledger, Cohorts & MC)
 python scripts/run_full_portfolio_audit.py          # Unlevered 1x-4x compounding & constrained allocation tiers
 python scripts/run_monthly_ledger.py                # 143-month return matrices & payout schedules
 python scripts/run_monte_carlo_evals.py             # 10k Personal/Eval MC, 5k Career MC & 3,063 rolling starts
@@ -148,6 +149,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
+- **The5ers High Stakes (`4%/8%`) + `Rule B` Anti-Hedge Ledger & MC:** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md)
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)
 - Complete Strategy Specifications & `11E` Variant Note: [`docs/STRATEGY_RULES.md`](docs/STRATEGY_RULES.md)
 - Transaction Costs, Overnight Swaps & Ablation Audits: [`docs/FRICTION_AND_COMMISSIONS.md`](docs/FRICTION_AND_COMMISSIONS.md)

@@ -64,3 +64,13 @@ All prop simulations enforce FundedNext 2-Step Static mechanics across **`2015-0
 | **`11.83-Yr` (`142m`)** | **`105`** (`96–115`, `105.4`) | **`$2,216`** (`$2,648`) | `$278,547` | **`$1,996`** (`$2,312`) | **`$276,392`** (`$223,326 → $329,667`) | **`$829,175`** (`$5,839/mo`) | `100.0%` |
 
 ![V2b Final Blueprint Monte Carlo](../artifacts/v2b_final_blueprint_monte_carlo.png)
+
+---
+
+## 4. Production The5ers High Stakes (`4%` Daily / `8%` Static) + `Rule B` Anti-Hedge Profile
+
+For strict prop-firm compliance (**zero same-symbol hedging AND zero cross-index opposite positions** across `NQ`, `SPX500`, `DE40`, `JPXJPY`) under **The5ers High Stakes `$100K` (`2-Step Standard`)**, we run **`Rule B` + `Sweet (2.00× P1 / 1.50× P2 -> 1.25× Funded)`** (or `Safe 1.50× / 1.25× -> 1.00×` for `0` eval blows):
+- **`1H` Continuous Audit (`2015–2026`, `4,448` Rule B trades):** **`$87,153`** net (`$261,459` at `3×`), `78` payouts (`$1,135` avg), `3 / 3` blows, worst `1H` daily dip `-$4,045` (`-$3,567` P1 / `-$3,797` Funded).
+- **Eval Pass Time (`10k` MC):** `75.6%` clean first-try pass (`110.2d` median / `128.9d` mean; `133.3d` / `162.1d` w/ retries, `1.33×` avg attempts).
+- **Rolling Daily Cohort (`3,065` Daily Starts):** `72.1%` closed pass (`108d` med) / `53.7%` `1H`-floating pass (`132d` med, `11.3` funded/mo).
+- **Full Ledger, Cohorts & MC Tables:** See [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](THE5ERS_HIGH_STAKES_RULE_B.md) and `python scripts/run_the5ers_rule_b_audit.py`.

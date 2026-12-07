@@ -4,7 +4,7 @@
 //| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) |
 //+------------------------------------------------------------------+
 #property copyright "Dhairya Motta — Config E 10-Engine Portfolio"
-#property version   "4.00"
+#property version   "4.10"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -13,22 +13,45 @@
 
 enum ENUM_PORTFOLIO_MODE
 {
-   MODE_PERSONAL_1X      = 0, // Personal 1.0x Base (Compounding | 0.35% GM / 0.15% EMAs & MR)
-   MODE_PERSONAL_15X     = 1, // Personal 1.5x Mild (Compounding | 0.525% GM / 0.225% EMAs & MR)
-   MODE_PROP_V2B_P1      = 2, // Prop V2b-FloatSafe Phase 1 (2.25x Fixed | 0.788% GM / 0.338% Others)
-   MODE_PROP_V2B_P2      = 3, // Prop V2b-FloatSafe Phase 2 (2.00x Fixed | 0.700% GM / 0.300% Others)
-   MODE_PROP_V2B_FUNDED  = 4, // Prop V2b-FloatSafe Funded (1.50x Fixed | 0.525% GM / 0.225% Others)
-   MODE_CUSTOM           = 5  // Custom Multiplier & Capital Mode
+   MODE_PERSONAL_1X      = 0,  // Personal 1.0x Base (Compounding | 0.35% GM / 0.15% EMAs & MR)
+   MODE_PERSONAL_15X     = 1,  // Personal 1.5x Mild (Compounding | 0.525% GM / 0.225% EMAs & MR)
+   MODE_PROP_V2B_P1      = 2,  // FundedNext V2b Phase 1 (2.25x Fixed | 0.788% GM / 0.338% Others)
+   MODE_PROP_V2B_P2      = 3,  // FundedNext V2b Phase 2 (2.00x Fixed | 0.700% GM / 0.300% Others)
+   MODE_PROP_V2B_FUNDED  = 4,  // FundedNext V2b Funded (1.50x Fixed | 0.525% GM / 0.225% Others)
+   MODE_5ERS_SWEET_P1    = 5,  // The5ers HS Sweet P1 (2.00x Fixed | 0.700% GM / 0.300% Others)
+   MODE_5ERS_SWEET_P2    = 6,  // The5ers HS Sweet P2 (1.50x Fixed | 0.525% GM / 0.225% Others)
+   MODE_5ERS_SWEET_FD    = 7,  // The5ers HS Sweet Funded (1.25x Fixed | 0.438% GM / 0.188% Others)
+   MODE_5ERS_SAFE_P1     = 8,  // The5ers HS Safe P1 (1.50x Fixed | 0.525% GM / 0.225% Others)
+   MODE_5ERS_SAFE_P2     = 9,  // The5ers HS Safe P2 (1.25x Fixed | 0.438% GM / 0.188% Others)
+   MODE_5ERS_SAFE_FD     = 10, // The5ers HS Safe Funded (1.00x Fixed | 0.350% GM / 0.150% Others)
+   MODE_CUSTOM           = 11  // Custom Multiplier & Capital Mode
+};
+
+enum ENUM_PROP_HEDGE_RULE
+{
+   PROP_RULE_NONE = 0, // Off (Personal / Unfiltered)
+   PROP_RULE_A    = 1, // Rule A: No Same-Symbol Hedge Only
+   PROP_RULE_B    = 2, // Rule B: No Same-Symbol OR Cross-Index Hedge (The5ers Recommended)
+   PROP_RULE_C    = 3  // Rule C: Rule B + Cap Max Indices Same Direction
 };
 
 input group "=== PORTFOLIO RISK SETTINGS ==="
-input ENUM_PORTFOLIO_MODE InpMode             = MODE_PROP_V2B_P1; // Portfolio Risk Preset
-input double              InpCustomMult       = 1.00;             // Custom Risk Multiplier (MODE_CUSTOM only)
-input bool                InpCustomFixedCap   = true;             // Use Fixed Reference Capital? (MODE_CUSTOM only)
-input double              InpPropRefCapital   = 100000.0;         // Prop Reference Capital (Account Ccy)
-input bool                InpUseDailyLossGuard= true;             // Enable Daily Loss Guard (Prop Safety)
-input double              InpDailyMaxLossUsd  = 4500.0;           // Max Daily Floating Drop Before Flatten ($)
-input bool                InpDrawDashboard    = true;             // Show Live Chart Status Comment
+input ENUM_PORTFOLIO_MODE InpMode             = MODE_5ERS_SWEET_P1; // Portfolio Risk Preset
+input double              InpCustomMult       = 1.00;               // Custom Risk Multiplier (MODE_CUSTOM only)
+input bool                InpCustomFixedCap   = true;               // Use Fixed Reference Capital? (MODE_CUSTOM only)
+input double              InpPropRefCapital   = 100000.0;           // Prop Reference Capital (Account Ccy)
+input bool                InpUseDailyLossGuard= true;               // Enable Daily Loss Guard (Prop Safety)
+input double              InpDailyMaxLossUsd  = 3600.0;             // Max Daily Floating Drop Before Flatten ($, 4% Limit=$4k)
+input bool                InpDrawDashboard    = true;               // Show Live Chart Status Comment
+
+input group "=== PROP COMPLIANCE & SAFETY GUARDS (THE5ERS HIGH STAKES) ==="
+input ENUM_PROP_HEDGE_RULE InpPropRuleMode        = PROP_RULE_B; // Anti-Hedge Compliance Filter
+input int                  InpMaxSameDirIndices   = 2;           // Max Equity Indices Same Direction (Rule C only)
+input bool                 InpUseNewsGuard        = true;        // Block Entries Near High-Impact News (+/- Buffer)
+input int                  InpNewsBufferMin       = 5;           // News Blackout Window Each Side (Minutes, >=2)
+input bool                 InpCancelPendingInNews = true;        // Delete E1 Limit Order During Red-Folder News
+input bool                 InpCheckFreeMargin     = true;        // Pre-Check OrderCalcMargin Before Entry
+input double               InpMaxSpreadRiskFrac   = 0.25;        // Max Spread Fraction of Stop Distance (Rollover Guard)
 
 input group "=== BROKER SYMBOL NAMES (Auto-Aliases Supported) ==="
 input string InpSymGold = "XAUUSD"; // Gold Symbol (XAUUSD)
@@ -97,10 +120,116 @@ datetime g_lastBar_NQ_MR  = 0;
 datetime g_lastBar_XAU_MR = 0;
 datetime g_lastBar_SPX_MR = 0;
 
-// Daily floating drawdown tracker
-int    g_guardDayYMD     = -1;
-double g_dayStartEquity  = 0.0;
-bool   g_haltedToday     = false;
+// Daily floating drawdown tracker (persisted via GlobalVariables)
+int      g_guardDayYMD     = -1;
+double   g_dayStartEquity  = 0.0;
+bool     g_haltedToday     = false;
+bool     g_newsOfflineWarn = false;
+
+string GetGvPrefix()
+{
+   return StringFormat("CE10_%I64d_", AccountInfoInteger(ACCOUNT_LOGIN));
+}
+
+bool IsEquityIndexSym(const string sym)
+{
+   if(sym == "") return false;
+   return (sym == g_symNQ || sym == g_symDAX || sym == g_symSPX || sym == g_symJPX);
+}
+
+bool IsAntiHedgeBlocked(const string sym, ENUM_ORDER_TYPE otype, string &reason)
+{
+   reason = "";
+   if(InpPropRuleMode == PROP_RULE_NONE) return false;
+
+   bool wantLong = (otype == ORDER_TYPE_BUY || otype == ORDER_TYPE_BUY_LIMIT || otype == ORDER_TYPE_BUY_STOP);
+   bool isIdx    = IsEquityIndexSym(sym);
+
+   string activeIdxSyms[16];
+   int sameDirDistinct = 0;
+
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      if(!g_pos.SelectByIndex(i)) continue;
+      long mg = g_pos.Magic();
+      if(mg < MAGIC_GM || mg > MAGIC_SPX_MR) continue;
+
+      string pSym   = g_pos.Symbol();
+      bool   pLong  = (g_pos.PositionType() == POSITION_TYPE_BUY);
+
+      if(pSym == sym && pLong != wantLong)
+      {
+         reason = StringFormat("Rule%s SameSym opposite pos open on %s", (InpPropRuleMode==PROP_RULE_A?"A":(InpPropRuleMode==PROP_RULE_B?"B":"C")), sym);
+         return true;
+      }
+
+      if((InpPropRuleMode == PROP_RULE_B || InpPropRuleMode == PROP_RULE_C) && isIdx && IsEquityIndexSym(pSym))
+      {
+         if(pLong != wantLong)
+         {
+            reason = StringFormat("Rule%s CrossIndex opposite pos open (%s vs %s)", (InpPropRuleMode==PROP_RULE_B?"B":"C"), sym, pSym);
+            return true;
+         }
+         if(InpPropRuleMode == PROP_RULE_C && pSym != sym)
+         {
+            bool seen = false;
+            for(int k = 0; k < sameDirDistinct; k++)
+               if(activeIdxSyms[k] == pSym) { seen = true; break; }
+            if(!seen && sameDirDistinct < 16)
+               activeIdxSyms[sameDirDistinct++] = pSym;
+         }
+      }
+   }
+
+   if(InpPropRuleMode == PROP_RULE_C && isIdx && sameDirDistinct >= InpMaxSameDirIndices)
+   {
+      reason = StringFormat("RuleC MaxSameDirIndices=%d already open on %s side", InpMaxSameDirIndices, (wantLong ? "LONG" : "SHORT"));
+      return true;
+   }
+   return false;
+}
+
+bool IsHighImpactNewsWindow(string &evTitle)
+{
+   evTitle = "";
+   if(!InpUseNewsGuard || MQLInfoInteger(MQL_TESTER)) return false;
+
+   datetime nowSrv = TimeTradeServer();
+   if(nowSrv <= 0) nowSrv = TimeCurrent();
+   int bufSec = MathMax(InpNewsBufferMin, 2) * 60;
+   datetime tFrom = nowSrv - bufSec;
+   datetime tTo   = nowSrv + bufSec;
+
+   MqlCalendarValue vals[];
+   ArrayResize(vals, 0);
+   ResetLastError();
+   int cnt = CalendarValueHistory(vals, tFrom, tTo);
+   if(cnt < 0)
+   {
+      int err = GetLastError();
+      if(!g_newsOfflineWarn)
+      {
+         PrintFormat("[NEWS GUARD] CalendarValueHistory unavailable (err=%d) — continuing safely.", err);
+         g_newsOfflineWarn = true;
+      }
+      return false;
+   }
+
+   for(int i = 0; i < cnt; i++)
+   {
+      MqlCalendarEvent ev;
+      MqlCalendarCountry ctry;
+      if(!CalendarEventById(vals[i].event_id, ev)) continue;
+      if(ev.importance != CALENDAR_IMPORTANCE_HIGH) continue;
+      if(!CalendarCountryById(ev.country_id, ctry)) continue;
+      if(ctry.currency == "USD" || ctry.currency == "EUR" || ctry.currency == "JPY")
+      {
+         evTitle = StringFormat("%s %s", ctry.currency, ev.name);
+         return true;
+      }
+   }
+   return false;
+}
 
 //+------------------------------------------------------------------+
 //| Helper: Resolve Broker Symbol With Fallback Aliases               |
@@ -141,6 +270,12 @@ double GetActiveMultiplier()
       case MODE_PROP_V2B_P1:     return 2.25;
       case MODE_PROP_V2B_P2:     return 2.00;
       case MODE_PROP_V2B_FUNDED: return 1.50;
+      case MODE_5ERS_SWEET_P1:   return 2.00;
+      case MODE_5ERS_SWEET_P2:   return 1.50;
+      case MODE_5ERS_SWEET_FD:   return 1.25;
+      case MODE_5ERS_SAFE_P1:    return 1.50;
+      case MODE_5ERS_SAFE_P2:    return 1.25;
+      case MODE_5ERS_SAFE_FD:    return 1.00;
       default:                   return InpCustomMult;
    }
 }
@@ -286,10 +421,31 @@ void EmergencyFlattenAll(const string reason)
 //+------------------------------------------------------------------+
 void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, double rrTarget, double baseWeight, long magic, const string tag)
 {
+   string blkReason = "";
+   if(IsAntiHedgeBlocked(sym, otype, blkReason))
+   {
+      PrintFormat("[%s] Blocked by Anti-Hedge Guard: %s", tag, blkReason);
+      return;
+   }
+
+   string newsEv = "";
+   if(IsHighImpactNewsWindow(newsEv))
+   {
+      PrintFormat("[%s] Skipped entry near High-Impact News (%s, +/- %d min).", tag, newsEv, InpNewsBufferMin);
+      return;
+   }
+
    int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
    double ask = SymbolInfoDouble(sym, SYMBOL_ASK);
    double bid = SymbolInfoDouble(sym, SYMBOL_BID);
    if(ask <= 0.0 || bid <= 0.0) return;
+
+   if(InpMaxSpreadRiskFrac > 0.0 && riskDist > 0.0 && (ask - bid) > riskDist * InpMaxSpreadRiskFrac)
+   {
+      PrintFormat("[%s] Rollover/Wide Spread Guard on %s: spread=%.5f > %.2fx riskDist=%.5f. Skipped.",
+                  tag, sym, (ask - bid), InpMaxSpreadRiskFrac, riskDist);
+      return;
+   }
 
    double ep = (otype == ORDER_TYPE_BUY) ? ask : bid;
    double sl = (otype == ORDER_TYPE_BUY) ? (ep - riskDist) : (ep + riskDist);
@@ -310,6 +466,20 @@ void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
    {
       PrintFormat("[%s] Calculated lots=0 on %s (Risk=$%.2f, Dist=%.5f).", tag, sym, riskUsd, riskDist);
       return;
+   }
+
+   if(InpCheckFreeMargin)
+   {
+      double marginReq = 0.0;
+      if(OrderCalcMargin(otype, sym, lots, ep, marginReq) && marginReq > 0.0)
+      {
+         double freeM = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+         if(freeM < marginReq * 1.05)
+         {
+            PrintFormat("[%s] Insufficient FreeMargin on %s for %.2f lots (Req=$%.2f, Free=$%.2f).", tag, sym, lots, marginReq, freeM);
+            return;
+         }
+      }
    }
 
    g_trade.SetExpertMagicNumber(magic);
@@ -528,6 +698,18 @@ void ProcessGoldManipulation()
 
    double riskUsd = GetRiskDollars(0.0035);
    ENUM_ORDER_TYPE calcType = bullSig ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+   string blkReason = "";
+   if(IsAntiHedgeBlocked(g_symGold, calcType, blkReason))
+   {
+      PrintFormat("[E1_GM] Blocked by Anti-Hedge Guard: %s", blkReason);
+      return;
+   }
+   string newsEv = "";
+   if(IsHighImpactNewsWindow(newsEv))
+   {
+      PrintFormat("[E1_GM] Skipped limit placement near High-Impact News (%s).", newsEv);
+      return;
+   }
    double lots = CalcLotsByRisk(g_symGold, calcType, entryP, slP, riskUsd);
    if(lots <= 0.0) return;
 
@@ -563,12 +745,12 @@ int OnInit()
    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
       Print("WARNING: Account is not in Hedge mode! XAUUSD (E1/E3/E9), NQ (E2/E8), and US500 (E5/E10) require Hedge mode to stay independent.");
 
-   g_symGold = (InpEnable_GM || InpEnable_G1H || InpEnable_XAU_MR) ? ResolveSymbol(InpSymGold, "XAUUSD.r", "GOLD", "", "") : "";
-   g_symNQ   = (InpEnable_NQ || InpEnable_NQ_MR)                     ? ResolveSymbol(InpSymNQ, "NAS100", "US100", "USTEC.r", "NDX") : "";
-   g_symDAX  = InpEnable_DAX                                         ? ResolveSymbol(InpSymDAX, "GER40", "DAX40", "DE40.r", "GER30") : "";
-   g_symSPX  = (InpEnable_SPX || InpEnable_SPX_MR)                   ? ResolveSymbol(InpSymSPX, "SPX500", "US500.r", "SP500", "") : "";
-   g_symJPX  = InpEnable_JPX                                         ? ResolveSymbol(InpSymJPX, "JPN225", "JP225.r", "NI225", "JPXJPY") : "";
-   g_symEUR  = InpEnable_EUR                                         ? ResolveSymbol(InpSymEUR, "EURUSD.r", "EURUSD+", "EURUSDm", "") : "";
+   g_symGold = (InpEnable_GM || InpEnable_G1H || InpEnable_XAU_MR) ? ResolveSymbol(InpSymGold, "XAUUSD", "GOLD", "XAUUSD.r", "") : "";
+   g_symNQ   = (InpEnable_NQ || InpEnable_NQ_MR)                     ? ResolveSymbol(InpSymNQ, "NAS100", "US100", "NDX", "USTEC") : "";
+   g_symDAX  = InpEnable_DAX                                         ? ResolveSymbol(InpSymDAX, "DAX30", "GER40", "DAX40", "GER30") : "";
+   g_symSPX  = (InpEnable_SPX || InpEnable_SPX_MR)                   ? ResolveSymbol(InpSymSPX, "SPX500", "SP500", "US500", "") : "";
+   g_symJPX  = InpEnable_JPX                                         ? ResolveSymbol(InpSymJPX, "JPN225", "NI225", "JP225", "JPXJPY") : "";
+   g_symEUR  = InpEnable_EUR                                         ? ResolveSymbol(InpSymEUR, "EURUSD", "EURUSD+", "EURUSDm", "") : "";
 
    if(g_symGold != "")
    {
@@ -623,9 +805,30 @@ int OnInit()
    if(g_symJPX  != "") g_lastBar_JPX = iTime(g_symJPX,  PERIOD_M30, 0);
    if(g_symEUR  != "") g_lastBar_EUR = iTime(g_symEUR,  PERIOD_H1,  0);
 
+   // Restore persisted daily anchor from GlobalVariables so VPS restarts keep exact The5ers 00:00 cap
+   MqlDateTime dt;
+   TimeToStruct(TimeCurrent(), dt);
+   int curYmd = dt.year * 10000 + dt.mon * 100 + dt.day;
+   string pfx = GetGvPrefix();
+   if(GlobalVariableCheck(pfx + "YMD") && (int)GlobalVariableGet(pfx + "YMD") == curYmd && GlobalVariableCheck(pfx + "ANCHOR"))
+   {
+      g_guardDayYMD    = curYmd;
+      g_dayStartEquity = GlobalVariableGet(pfx + "ANCHOR");
+      g_haltedToday    = (GlobalVariableCheck(pfx + "HALT") && GlobalVariableGet(pfx + "HALT") > 0.5);
+   }
+   else
+   {
+      g_guardDayYMD    = curYmd;
+      g_dayStartEquity = MathMax(AccountInfoDouble(ACCOUNT_BALANCE), AccountInfoDouble(ACCOUNT_EQUITY));
+      g_haltedToday    = false;
+      GlobalVariableSet(pfx + "YMD", (double)g_guardDayYMD);
+      GlobalVariableSet(pfx + "ANCHOR", g_dayStartEquity);
+      GlobalVariableSet(pfx + "HALT", 0.0);
+   }
+
    EventSetTimer(5);
-   PrintFormat("ConfigE 10-Engine EA Initialized | Mult=%.2fx | FixedCap=%s | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s",
-               GetActiveMultiplier(), (IsFixedCapitalMode() ? "YES" : "NO"),
+   PrintFormat("ConfigE 10-Engine EA v4.10 Initialized | Mult=%.2fx | Rule=%d | Guard=$%.0f (Anchor=$%.2f) | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s",
+               GetActiveMultiplier(), (int)InpPropRuleMode, InpDailyMaxLossUsd, g_dayStartEquity,
                g_symGold, g_symNQ, g_symDAX, g_symSPX, g_symJPX, g_symEUR);
    return INIT_SUCCEEDED;
 }
@@ -660,13 +863,18 @@ void UpdateDailyGuard()
    MqlDateTime dt;
    TimeToStruct(TimeCurrent(), dt);
    int ymd = dt.year * 10000 + dt.mon * 100 + dt.day;
-   double eq = AccountInfoDouble(ACCOUNT_EQUITY);
+   double eq  = AccountInfoDouble(ACCOUNT_EQUITY);
+   double bal = AccountInfoDouble(ACCOUNT_BALANCE);
+   string pfx = GetGvPrefix();
 
    if(ymd != g_guardDayYMD)
    {
       g_guardDayYMD    = ymd;
-      g_dayStartEquity = eq;
+      g_dayStartEquity = MathMax(bal, eq); // Exact The5ers 00:00 High Stakes anchor: max(Balance, Equity)
       g_haltedToday    = false;
+      GlobalVariableSet(pfx + "YMD", (double)g_guardDayYMD);
+      GlobalVariableSet(pfx + "ANCHOR", g_dayStartEquity);
+      GlobalVariableSet(pfx + "HALT", 0.0);
    }
 
    if(InpUseDailyLossGuard && !g_haltedToday)
@@ -675,23 +883,35 @@ void UpdateDailyGuard()
       if(drop >= InpDailyMaxLossUsd)
       {
          g_haltedToday = true;
+         GlobalVariableSet(pfx + "HALT", 1.0);
          EmergencyFlattenAll(StringFormat("Drop $%.2f >= $%.2f", drop, InpDailyMaxLossUsd));
       }
    }
 }
 
-//+------------------------------------------------------------------+
-//| Core Multi-Symbol Polling Loop (Runs on Tick & 5s Timer)         |
-//+------------------------------------------------------------------+
 void RunEngines()
 {
    UpdateDailyGuard();
    if(g_haltedToday)
    {
       if(InpDrawDashboard)
-         Comment(StringFormat("CONFIG E 10-ENGINE | HALTED TODAY BY DAILY LOSS GUARD (DayStart=$%.0f, Eq=$%.0f)",
+         Comment(StringFormat("CONFIG E 10-ENGINE v4.10 | HALTED TODAY BY DAILY LOSS GUARD (Anchor=$%.0f, Eq=$%.0f)",
                  g_dayStartEquity, AccountInfoDouble(ACCOUNT_EQUITY)));
       return;
+   }
+
+   // Prevent E1 Gold pending limit fills inside prohibited High-Impact News (+/- buffer)
+   string activeNewsEv = "";
+   if(InpCancelPendingInNews && CountPendingOrders(MAGIC_GM) > 0 && IsHighImpactNewsWindow(activeNewsEv))
+   {
+      for(int i = OrdersTotal() - 1; i >= 0; i--)
+      {
+         if(g_ord.SelectByIndex(i) && g_ord.Magic() == MAGIC_GM)
+         {
+            g_trade.OrderDelete(g_ord.Ticket());
+            PrintFormat("[NEWS GUARD] Deleted E1 pending limit #%I64u due to red-folder news (%s).", g_ord.Ticket(), activeNewsEv);
+         }
+      }
    }
 
    // E1: Gold Daily Manipulation (D1 outside bar -> 50% Limit, 72h expiry, 2.0R)
@@ -742,13 +962,16 @@ void RunEngines()
       double gmRisk = GetRiskDollars(0.0035);
       double emaRisk = GetRiskDollars(0.0015);
       Comment(StringFormat(
-         "CONFIG E 10-ENGINE PORTFOLIO EA (Trend + 3x Mean-Reversion)\n"
-         "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | EMA/MR Risk: $%.0f\n"
-         "Equity: $%.2f | DayStart: $%.2f | DayDrop: $%.2f / $%.0f\n"
+         "CONFIG E 10-ENGINE EA v4.10 | %s | Rule: %s\n"
+         "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | EMA/MR Risk: $%.0f | NewsGuard: %s\n"
+         "Equity: $%.2f | 00:00 Anchor: $%.2f | DayDrop: $%.2f / $%.0f\n"
          "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d)\n"
          "Gold D1=%d pos + %d lim | Broker Time: %s",
+         (InpMode >= MODE_5ERS_SWEET_P1 && InpMode <= MODE_5ERS_SAFE_FD ? "The5ers High Stakes" : "Prop / Personal"),
+         (InpPropRuleMode == PROP_RULE_NONE ? "OFF" : (InpPropRuleMode == PROP_RULE_A ? "Rule A" : (InpPropRuleMode == PROP_RULE_B ? "Rule B (No CrossIdx Hedge)" : "Rule C"))),
          GetActiveMultiplier(), (IsFixedCapitalMode() ? "Fixed Prop" : "Compounding"),
-         gmRisk, emaRisk, eq, g_dayStartEquity, (g_dayStartEquity - eq), InpDailyMaxLossUsd,
+         gmRisk, emaRisk, (InpUseNewsGuard ? StringFormat("+/-%dm", InpNewsBufferMin) : "OFF"),
+         eq, g_dayStartEquity, (g_dayStartEquity - eq), InpDailyMaxLossUsd,
          g_symGold, CountPositions(MAGIC_G1H), CountPositions(MAGIC_XAU_MR),
          g_symNQ, CountPositions(MAGIC_NQ), CountPositions(MAGIC_NQ_MR),
          g_symDAX, CountPositions(MAGIC_DAX),
