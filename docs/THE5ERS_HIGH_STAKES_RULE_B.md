@@ -135,3 +135,20 @@ Use [`mt5/ConfigE_10Engine_Master_EA.mq5`](../mt5/ConfigE_10Engine_Master_EA.mq5
 *(Compare unscaled `14-Day` baseline `Rule B Sweet`: `\$87,153` `1H` / `\$190,648` MC; switching to **Month-End payouts only** lifts `1H` to `\$135,776`, and adding **High Stakes Scaling** lifts it to **`\$316,577` `1H` / `\$524,488` MC**.)*
 
 ![The5ers High Stakes Rule B Month-End Scaling MC](../artifacts/the5ers_rule_b_highstakes_mc.png)
+
+---
+
+## 6. Swap-Adjusted Reality Check & Engine Pruning (`ICMarkets` Empirical Swap Rates Applied Across `2015–2026`)
+
+After running MT5 Strategy Tester (`ICMarketsSC-Demo`, `2025.01–2026.11`, `848` trades), real CFD overnight swaps (`DE40 -$10.31/d`, `USTEC -$7.13/d`, `JP225 -$4.24/d`, `US500 -$3.62/d`, `XAUUSD -$1.71/d` per `1.0×` risk unit) cut `10E` `1.0×` profit from `+$206,516` (`1.76` Sharpe) to **`+$141,644` (`PF 1.24`, `1.25` Daily Sharpe)**. Pruning the worst swap-bleeding `4H` MR engines improves risk-adjusted performance cleanly:
+
+| Subset (`Rule B` + **Real CFD Swaps**) | `1.0×` Net (`11.86y`) | `PF` (`Fwd25`) | Daily Sharpe | Closed `1×` DD | `1H` 5ers `Sweet` (`Blows`) | `1H` 5ers `Safe` (`Blows`) | `Sweet` Clean Pass (`Med`) | `1y` / `11.8y` MC Med (`Sweet`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`1) 10E Baseline`** | `\$141,644` | `1.24` (`1.41`) | `1.25` | `-\$17,133` | `\$172,322` (`7/2`) | `\$127,939` (`2/1`) | `63.2%` (`120d`) | `\$5,288` / `\$225,936` |
+| **`2) 9E (Drop E10 SPX BB ★)`** | **`\$145,289`** | **`1.25`** (`1.40`) | **`1.30`** | `-\$13,927` | **`\$170,590`** (`5/2`) | **`\$134,086`** (`1/1`) | **`66.4%`** (`126d`) | **`\$5,370` / `\$246,452`** |
+| **`3) 8E (Drop E10 + E8 NQ BB)`** | `\$140,043` | `1.25` (`1.38`) | `1.25` | **`-\$12,974`** | `\$141,948` (`3/3`) | `\$117,578` (**`0/1`**) | `66.0%` (`128d`) | `\$4,868` / `\$232,489` |
+| `4) 7E (Drop E10, E8, E6 JPX)` | `\$127,538` | `1.25` (`1.34`) | `1.26` | `-\$15,236` | `\$104,244` (`1/4`) | `\$98,670` (`0/2`) | `69.6%` (`154d`) | `\$3,629` / `\$221,379` |
+| `5) 6E (Drop E10, E8, E6, E5)` | `\$126,596` | `1.24` (`1.36`) | `1.25` | `-\$15,817` | `\$121,656` (`1/3`) | `\$91,678` (`0/2`) | `70.2%` (`157d`) | `\$3,547` / `\$215,685` |
+| `6) 5E (Drop E10, E8, E6, E5, E7)` | `\$111,107` | `1.25` (`1.39`) | `1.15` | `-\$14,457` | `\$96,968` (`2/4`) | `\$85,581` (`0/2`) | `68.1%` (`171d`) | `\$2,366` / `\$170,323` |
+
+- **Takeaway:** Dropping **`E10` (`SPX 4H BB30`, which lost `86%` of profit to swaps)** gives the highest `1.0×` net (`\$145,289`), highest Sharpe (`1.30`), higher `1H Safe` net (`\$134,086`, `1/1` blow), and highest `11.8y` MC median (`\$246,452`); dropping both **`E10 + E8` (`8E`)** cuts closed `1×` Max DD down to **`-\$12,974`** and reaches **`0` eval blows** on `Safe`. See [`docs/BACKTESTING_HOLY_GRAIL.md`](BACKTESTING_HOLY_GRAIL.md) for the full anti-inflation checklist.

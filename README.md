@@ -156,7 +156,8 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
-- **The5ers High Stakes (`4%/8%`) Exact Rules, Day-1 Launch Runbook & Month-End Scaling Ledger (`Rule B`):** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — `Sweet (2.00/1.50->1.25×)` w/ Month-End payouts & Scaling reaches **`$316,577` `1H` net (`1/1` blow, `$524,488` MC Med)** and **`110.2d` med clean eval pass** (`Safe 1.50/1.25->1.00×` delivers **`73.1%` `1H` pass, `0` eval blows, `$205,816` `1H` / `$460,754` MC**).
+- **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Step-by-step framework covering data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
+- **The5ers High Stakes (`4%/8%`) Exact Rules, Day-1 Launch Runbook & Month-End Scaling Ledger (`Rule B`):** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — Includes pre-swap and real-CFD-swap numbers (`9E` swap-pruned **`$145,289` (`PF 1.25`, `1.30` Sharpe)** at `1.0×` / **`$246,452` MC Med** on `Sweet`).
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)
 - Complete Strategy Specifications & `11E` Variant Note: [`docs/STRATEGY_RULES.md`](docs/STRATEGY_RULES.md)
 - Transaction Costs, Overnight Swaps & Ablation Audits: [`docs/FRICTION_AND_COMMISSIONS.md`](docs/FRICTION_AND_COMMISSIONS.md)
