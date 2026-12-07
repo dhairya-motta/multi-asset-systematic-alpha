@@ -1,107 +1,137 @@
-# The5ers High Stakes `$100K` (`2-Step Standard` | `Rule B` Anti-Hedge + `10-Engine` Portfolio)
+# The5ers High Stakes `$100K` (`2-Step Standard` | `Rule B` Anti-Hedge + Month-End Scaling Blueprint)
 
-Audited across **`2015-01-01` to `2026-11-13`** (`11.86` years, `4,448` non-hedged trades kept from `5,873` 1m-exact signals) via `python scripts/run_the5ers_rule_b_audit.py`.
-
----
-
-## 1. Exact Rules Enforced (The5ers High Stakes `$100K` + `Rule B` + MQL5 EA `v4.10`)
-
-- **Evaluation Targets & Profitable Days:** Phase 1 **`+8.0%` (`$108,000`)** + `>= 3` profitable closed days (`>= +$500/day`); Phase 2 **`+5.0%` (`$105,000`)** + `>= 3` profitable closed days (`>= +$500/day`).
-- **Hard Breaches (1H Continuous Floating MAE):**
-  - **Daily Loss (`4%`):** `-$4,000` measured from `00:00` server **`max(Balance, Equity)`** anchor. EA triggers circuit-breaker flatten at **`-$3,600` (`InpDailyMaxLossUsd`)**, persisted in `GlobalVariables`.
-  - **Max Static Loss (`8%`):** `$92,000` equity floor.
-- **Fees & Payout Mechanics:** `$455` upfront/reset cost (`+$40` Step 1 reward, **`+$455` full fee refund** when Step 2 passes); Pro payouts every **`14` calendar days**, **`$500` min withdrawal** (`$100,625` gross balance before split), **`80%` profit split**, **`$4,000` payout cap per cycle** (profits above cap remain in account balance).
-- **Prop Compliance (`Rule B` — Zero Cross-Index Hedging):**
-  - Blocks any opposite-direction trade on the **same symbol** (`XAUUSD`, `EURUSD`, `NQ`, `SPX500`, `DE40`, `JPXJPY`), **AND**
-  - Blocks any opposite-direction trade across **any two equity indices** (`NQ`, `SPX500`, `DE40`, `JPXJPY`) simultaneously.
-  - Allows stacking multiple correlated indices **only in the same direction**: across `Rule B` index entries, `14.8%` have `1` index, `33.4%` have `2`, `37.4%` have `3`, and `14.4%` have `4` indices on the same side.
-- **News & Margin Safety (`ConfigE_10Engine_Master_EA.mq5 v4.10`):**
-  - High-impact MT5 Economic Calendar guard (`±5 min` window around `USD`, `EUR`, `JPY` red-folder news; cancels `E1` pending limits inside the news window to protect against The5ers' strict `±2 min` rule).
-  - Pre-trade `OrderCalcMargin` check (`1:25` index leverage) and `0.25x` spread-to-SL rollover guard.
+Audited across **`2015-01-01` to `2026-11-13`** (`11.86` years, `4,448` `Rule B` non-hedged trades kept from `5,873` 1m-exact signals) via `python scripts/run_the5ers_rule_b_audit.py`.
 
 ---
 
-## 2. Preset Risk Tiers & Headline `1H` Continuous Performance (`Rule B`)
+## 1. Exact Rules for The5ers High Stakes (`$100K` `2-Step Standard`)
 
-| Preset (`P1 / P2 -> Funded`) | Risk (`GM / 9 EMAs & MR`) | `1H` Hist Net (`$100k` / `$300k`) | Checks (`Avg`) | Blows (`Ev / Fd`) | Fees / Refunds | Worst `1H` Day (`P1 / Fd`) | Min Equity | Funded % |
+| Parameter | Step 1 (Eval P1) | Step 2 (Eval P2) | Pro Trader (Funded & Scaled) |
+| :--- | :---: | :---: | :---: |
+| **Starting Account Size** | `\$100,000` | `\$100,000` | `\$100,000` → scales up to **`\$500,000`** |
+| **Max Trading Period** | **Unlimited** | **Unlimited** | **Unlimited** *(30-day inactivity limit)* |
+| **Profit Target** | **`+8%`** (`+\$8,000`) | **`+5%`** (`+\$5,000`) | **`+10%`** per scaling milestone |
+| **Min Profitable Days** | **`3` days** (`>= +0.5%` / `+\$500` net closed/day) | **`3` days** (`>= +\$500` net closed/day) | **`3` days** (`>= +0.5%` tier size/day) for scaling |
+| **Maximum Daily Loss (`4%`)** | **`-\$4,000`** from `00:00` MT5 `max(Balance, Equity)` | **`-\$4,000`** from `00:00` MT5 `max(Balance, Equity)` | **`4%` of active tier** (`-\$4,000` @ `\$100k`, `-\$5,000` @ `\$125k`, etc.) |
+| **Maximum Loss (`8%` Static)** | **`\$92,000` equity floor** (`-\$8,000`) | **`\$92,000` equity floor** (`-\$8,000`) | **`8%` static floor** below active tier (`\$92k` @ `\$100k`) |
+| **Cost / Refund** | **`\$455`** upfront | `\$40` Step-1 reward credited | **`\$455` full refund** credited upon Step 2 pass |
+| **Profit Share & Payouts** | — | — | **`80% → 100%`**, `14`-day cycle, `\$500` min (`\$4,000` cap on `\$100k` tier) |
+| **Scaling Rule (`the5ers.com`)** | — | — | Withdrawing does **NOT** reset scaling progress; every `+10%` cumulative net profit + `3` profitable days steps tier up (`\$100k→\$125k→\$150k→\$175k→\$200k→…→\$500k`) |
+| **News Trading Rule** | **Strict `±2 min` prohibition** around high-impact news | Same (`±2 min`) | Same (`±2 min`; applies to market fills **and** pending limit fills!) |
+| **EA & Leverage Rules** | Custom EA allowed (`must own source`, visible SL); weekend holding allowed | Same (`~1:25` indices, `1:100` FX) | No tick-scalping, HFT, rollover arb, cross-account/cross-firm hedging, or synthetic hedge day-manufacturing |
+
+---
+
+## 2. How to Trade Your The5ers Account Starting Today (Day-1 Runbook)
+
+Use [`mt5/ConfigE_10Engine_Master_EA.mq5`](../mt5/ConfigE_10Engine_Master_EA.mq5) (`v4.10`, compiled `.ex5` with `0 errors, 0 warnings`) across the 6 portfolio symbols (`XAUUSD`, `NAS100/USTEC`, `SPX500/US500`, `DAX30/DE40`, `JPN225/JP225`, `EURUSD`):
+
+### Step-by-Step Operating Playbook
+1. **Before Turning On Live (10-Min MT5 Spec Check):**
+   - Attach to a **free The5ers MT5 Demo** first and confirm in the Experts tab log that all 6 symbols resolved (`Au=... NQ=... DAX=... SPX=... JPX=... EUR=...`), check `1:25` index margin & `StopsLevel` on Gold (`E1`), and let it run `2–4` weeks to verify zero errors.
+2. **Choose Your Phase Preset (`InpPropRuleMode = PROP_RULE_B` + `InpUseNewsGuard = true` + `InpNewsBufferMin = 5`):**
+   - **Recommended Growth (`Sweet` — Faster Pass + Higher Scaling Ceiling: `\$316,577` `1H` / `\$524,488` MC Med):**  
+     - Step 1: `InpMode = MODE_5ERS_SWEET_P1` (`2.00×` | `\$700` GM / `\$300` others) | `InpDailyMaxLossUsd = 3600`  
+     - Step 2: `InpMode = MODE_5ERS_SWEET_P2` (`1.50×` | `\$525` GM / `\$225` others) | `InpDailyMaxLossUsd = 3600`  
+     - Funded (`\$100k`): `InpMode = MODE_5ERS_SWEET_FD` (`1.25×` | `\$438` GM / `\$188` others) | `InpDailyMaxLossUsd = 3600`
+   - **Ultra-Safe Alt (`Safe` — `73.1%` Real-Time `1H` Pass Rate, `0` Eval Blows: `\$205,816` `1H` / `\$460,754` MC Med):**  
+     - Switch `InpMode` to `MODE_5ERS_SAFE_P1` (`1.50×`) → `MODE_5ERS_SAFE_P2` (`1.25×`) → `MODE_5ERS_SAFE_FD` (`1.00×`).
+3. **Rule #1 While Funded — Take Payouts ONLY at Month-End (NOT Every 14 Days!):**
+   - Although The5ers unlocks withdrawals every `14` days, **draining profits mid-month strips your drawdown cushion** right above the `8%` (`\$92,000`) static floor (`3/3` blows, `\$87,153` net).
+   - **Instead, request your withdrawal ONLY on the last trading day of each calendar month** (when closed balance `>= \$100,625`, i.e., `>= \$500` net payout after `80%` split, and wait if an open trade streak leaves you exposed right before weekend rollover). Leaving intramonth profits inside until month-end cuts real-time `1H` blows from **`3/3` → `1/1`**, raises funded uptime to **`90.1%`**, and jumps net cash from **`\$87k → \$136k` (unscaled) / `\$317k` (scaled)**.
+4. **Update Two Inputs Each Time You Scale Up (`+10%` + `3` Profitable Days):**
+   - At `\$100K`: `InpPropRefCapital = 100000`, `InpDailyMaxLossUsd = 3600` (`4%` limit = `\$4,000`)
+   - At `\$125K`: `InpPropRefCapital = 125000`, `InpDailyMaxLossUsd = 4500` (`4%` limit = `\$5,000`)
+   - At `\$150K`: `InpPropRefCapital = 150000`, `InpDailyMaxLossUsd = 5400` (`4%` limit = `\$6,000`)
+   - At `\$200K`: `InpPropRefCapital = 200000`, `InpDailyMaxLossUsd = 7200` (`4%` limit = `\$8,000`)
+
+---
+
+## 3. How Long Does It Take to Clear Phases & Get Funded? (`10,000`-Path MC + `1H` Cohorts)
+
+### A. `10,000`-Path Trade-Exact Block-Bootstrap Eval Pass Time (Calendar Days, Enforcing `>= 3` Profitable Days)
+
+| Preset & Stage | Single-Try Pass Rate | `P10` | `P25` | **Median (`P50`)** | **Mean** | `P75` | `P90` | Mean Attempts (`Net Fail Cost`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Safe` (`1.50× / 1.25× -> 1.00×`)** | P1 `0.525% / 0.225%` → Fd `0.350% / 0.150%` | **`$79,409`** / `$238,227` | `75` (`$1,059`) | **`0 / 2`** | `$1,365 / $1,365` | `-$3,484` (`-$3,484 / -$3,038`) | `$91,911` | `81.7%` |
-| **`Sweet ★` (`2.00× / 1.50× -> 1.25×`)** | **P1 `0.700% / 0.300%` → Fd `0.438% / 0.188%`** | **`$87,153`** / **`$261,459`** | **`78` (`$1,135`)** | **`3 / 3`** | `$3,185 / $1,820` | **`-$4,045`** (`-$3,567 / -$3,797`) | `$91,692` | `74.0%` |
+| **`Rule B Sweet ★` (`2.00/1.50`) — P1 (`+8%`)** | `83.6%` | `17.4d` | `29.0d` | **`52.2d`** (`~1.7m`) | **`67.7d`** (`~2.2m`) | `89.9d` | `140.6d` | — |
+| **`Rule B Sweet ★` (`2.00/1.50`) — P2 (`+5%`)** | `90.4% \| P1` | `11.6d` | `21.7d` | **`42.0d`** (`~1.4m`) | **`61.4d`** (`~2.0m`) | `81.2d` | `136.2d` | — |
+| **`Rule B Sweet ★` — Clean Total (`P1+P2`)** | **`75.6%`** | `46.4d` | `71.0d` | **`110.2d`** (`~3.6m`) | **`128.9d`** (`~4.2m`) | `166.7d` | `234.8d` | `1.33×` (`\$149`) |
+| **`Rule B Sweet ★` — Funded #1 (w/ Retries)** | `100%` | `52.2d` | `81.2d` | **`133.3d`** (`~4.4m`) | **`162.1d`** (`~5.3m`) | `211.6d` | `308.7d` | `\$604` gross upfront |
+| **`Rule B Safe` (`1.50/1.25`) — P1 (`+8%`)** | `89.5%` | `26.1d` | `44.9d` | **`78.3d`** (`~2.6m`) | **`102.4d`** (`~3.4m`) | `136.2d` | `210.2d` | — |
+| **`Rule B Safe` (`1.50/1.25`) — P2 (`+5%`)** | `93.8% \| P1` | `15.9d` | `27.5d` | **`55.1d`** (`~1.8m`) | **`78.0d`** (`~2.6m`) | `102.9d` | `172.5d` | — |
+| **`Rule B Safe` — Clean Total (`P1+P2`)** | **`83.9%`** | `66.7d` | `100.0d` | **`155.1d`** (`~5.1m`) | **`180.4d`** (`~5.9m`) | `233.4d` | `329.0d` | `1.19×` (`\$88`) |
+| **`Rule B Safe` — Funded #1 (w/ Retries)** | `100%` | `71.0d` | `108.7d` | **`173.9d`** (`~5.7m`) | **`210.0d`** (`~6.9m`) | `272.5d` | `394.2d` | `\$543` gross upfront |
+| `Rule C Sweet` (`2.00/1.50`, Max 2 Idx) | `78.5%` | `71.0d` | `105.8d` | `162.3d` *(w/retry `188.4d`)* | `188.2d` *(`227.0d`)* | `242.1d` | `339.2d` | `1.27×` (`\$125`) |
 
-*(Plus `+$160` in `$40` Step-1 pass rewards across `4` Step-1 passes on `Sweet`.)*
+### B. Rolling Daily Cohort (`1` Account Bought Every Trading Day: `3,065` Starts, `2015–Sep 2026`)
 
-### Underlying `Rule B` Strategy Quality (`1.0×` Risk, `4,448` Trades)
-- **Overall:** `4,448` trades | `WR 22.7%` | `PF_R 1.35` / `PF_W 1.37` | `+1,295.7R` (`+206.5%` at `1.0×`) | Closed Max DD `-11.37%` | `96 / 143` (`67.1%`) positive months | **`11/12` positive years** (`2022` was `-4.9%`).
-- **Regimes:** `IS (2015–2020)` `+100.6%` (`PF_W 1.37`, `+16.8%/yr`) | `OOS1 (2021–2023)` `+28.8%` (`PF_W 1.18`, `+9.6%/yr`) | `OOS2 (2024)` `+28.8%` (`PF_W 1.57`, `+29.0%/yr`) | `FWD (2025–2026)` `+48.3%` (`PF_W 1.55`, `+26.0%/yr`).
-
----
-
-## 3. Eval Pass Time (`10,000`-Path Trade-Exact Block-Bootstrap MC, Calendar Days)
-
-### **`Sweet ★` (`2.00× P1 / 1.50× P2 -> 1.25× Funded`)**
-- **Single-Attempt Clean Pass Rate:** **`75.6%`** (`P1 = 83.6%`, `P2 | P1 = 90.4%`)
-- **Mean Attempts to Fund:** **`1.33×`** (`$149` net fail cost / `$604` gross upfront before P2 refund)
-
-| Stage | `P10` | `P25` | **Median (`P50`)** | **`Mean`** | `P75` | `P90` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Phase 1 (`+8%` & `3` Prof Days)** | `17.4d` | `29.0d` | **`52.2d`** | **`67.7d`** | `89.9d` | `140.6d` |
-| **Phase 2 (`+5%` & `3` Prof Days)** | `11.6d` | `21.7d` | **`42.0d`** | **`61.4d`** | `81.2d` | `136.2d` |
-| **Clean Total (`P1 + P2`, No Fails)** | `46.4d` | `71.0d` | **`110.2d`** | **`128.9d`** | `166.7d` | `234.8d` |
-| **Funded #1 (Including Retries)** | `52.2d` | `81.2d` | **`133.3d`** | **`162.1d`** | `211.6d` | `308.7d` |
-
-### **`Safe` (`1.50× P1 / 1.25× P2 -> 1.00× Funded`)**
-- **Single-Attempt Clean Pass Rate:** **`83.9%`** (`P1 = 89.5%`, `P2 | P1 = 93.8%`) | Mean Attempts **`1.19×`** (`$88` net fail cost)
-- **Median / Mean Days:** `P1` `78.3d / 102.4d` | `P2` `55.1d / 78.0d` | Clean Total **`155.1d / 180.4d`** (`P25–P75: 100.0–233.4d`) | Funded #1 (w/ Retries) **`173.9d / 210.0d`**.
+| Mode | Closed Pass Rate (`Med Days`) | **`1H`-Floating MAE Pass Rate** (`P1` / `P2\|P1`) | `1H`-FLT Median (`P1+P2`) | Passed / Mo *(1/BD)* | Net Fail Cost / Funded |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`Rule B Sweet ★` (`2.00/1.50`)** | `72.1%` (`108d`) | `53.7%` (`67.3%` / `79.7%`) | `132d` (`56+56d`) | `11.3 / mo` | `\$393` (`1H`) / `\$176` (Cl) |
+| **`Rule B Safe` (`1.50/1.25`)** | **`80.0%`** (`161d`) | **`73.1%`** (`81.3%` / `89.9%`) | `188d` (`85+89d`) | **`15.4 / mo`** | **`\$167`** (`1H`) / `\$114` (Cl) |
+| `Rule C Sweet` (`2.00/1.50`, Max 2 Idx) | — | **`71.7%`** (`82.9%` / `86.5%`) | `190d` | — | — |
 
 ---
 
-## 4. Rolling Daily Cohort (`1` Account Bought Every Trading Day: `3,065` Daily Starts, `2015-01 → 2026-09`)
+## 4. Month-Wise Prop Firm Ledger WITH Month-End Payouts & Scaling (`1H` Continuous DD)
 
-| Setting | Eval Mode | Decided / Total | Full Pass Rate | `P1` Pass / `P2 \| P1` | Median Days (`P1 + P2`) | Mean Days | Passed / Mo *(1/BD)* | Net Fail Cost / Funded *(Gross Upfront)* |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Sweet ★` (`2.00/1.50`)** | **Closed-Trade** | `2,966 / 3,065` | **`72.1%`** (`2,138`) | `81.1%` / `88.9%` | **`108d`** (`56d + 36d`) | `129.7d` | — | `$176` (`$631`) |
-| **`Sweet ★` (`2.00/1.50`)** | **`1H` Continuous MAE** | `2,992 / 3,065` | **`53.7%`** (`1,606`) | `67.3%` / `79.7%` | **`132d`** (`56d + 56d`) | `138.4d` | **`11.3 / mo`** | **`$393`** (`$848`) |
-| **`Safe` (`1.50/1.25`)** | **Closed-Trade** | `2,901 / 3,065` | **`80.0%`** (`2,321`) | `88.3%` / `90.6%` | **`161d`** (`81d + 52d`) | `178.0d` | — | `$114` (`$569`) |
-| **`Safe` (`1.50/1.25`)** | **`1H` Continuous MAE** | `2,889 / 3,065` | **`73.1%`** (`2,112`) | `81.3%` / `89.9%` | **`188d`** (`85d + 89d`) | `201.5d` | **`15.4 / mo`** | **`$167`** (`$622`) |
+*(Modeled Scaling Ladder matching `the5ers.com`: `+10%` cumulative net profit + `3` profitable days steps `\$100k→\$125k→\$150k→\$175k→\$200k→\$250k→\$300k→\$350k→\$400k→\$450k→\$500k`; split scales `80%→85%→90%→95%→100%`; `\$4k` cap applies to `\$100k` tier; withdrawals do NOT reset scaling progress.)*
+
+### A. Recommended Growth Profile: **`Rule B | Sweet ★` (`2.00× / 1.50× -> 1.25×`) — Month-End + Scaling**
+- **Result (`11.86` yrs, `1H` Continuous):** **`\$316,577` Net Cash** (`\$100k` single) / **`\$949,730`** (`3×` accounts) | `52` Checks (**`Avg \$6,097`**) | **`1 / 1` Blows** | **`90.1%` Career Funded** | **`15` Scale-Ups (Max Tier `\$400k` @ `100%` Split!)**.
+- **Timeline:** `P1 2015-03-06` → `FUNDED 2015-05-22` → `125k` (`2016-07`) → `150k` (`2017-09`) → `175k` (`2017-11`) → `200k` (`2019-02`) → `250k` (`2019-07`) → `300k` (`2020-07`) → `350k` (`2020-12`) → **`BLOWN@350k 2022-06-20`** → `BLOWN(P2) 2022-09-22` → **`FUNDED 2023-04-03`** → `125k` (`2023-11`) → `150k` (`2024-03`) → `175k` (`2024-07`) → `200k` (`2024-08`) → `250k` (`2025-07`) → `300k` (`2025-09`) → `350k` (`2025-10`) → **`400k (100%)` (`2026-05`)**.
+
+| Year | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | **`\$100k` Net** | **`\$300k` Net** | End Tier |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **2015** | `P1` | `P1` | `P1` | `P2` | `FUND` | `.` | `.` | `.` | `.` | `.` | `\$2,997` | `.` | **`\$2,997`** | `\$8,990` | `100k` |
+| **2016** | `.` | `.` | `.` | `\$1,833` | `.` | `\$2,855` | `.` | `\$1,543` | `.` | `.` | `.` | `.` | **`\$6,231`** | `\$18,694` | `125k` |
+| **2017** | `\$627` | `.` | `\$1,671` | `.` | `.` | `.` | `.` | `.` | **`\$12,858`** | `\$5,939` | `\$3,055` | `.` | **`\$24,151`** | `\$72,453` | `175k` |
+| **2018** | `\$4,489` | `.` | `.` | `.` | `.` | `.` | `.` | `\$2,553` | `\$603` | `.` | `.` | `.` | **`\$7,645`** | `\$22,936` | `175k` |
+| **2019** | `\$4,544` | `\$1,602` | `\$6,643` | `\$7,320` | `.` | `.` | `\$507` | `.` | `\$1,836` | `\$7,977` | `.` | `\$1,598` | **`\$32,026`** | `\$96,079` | `250k` |
+| **2020** | `\$5,705` | `.` | `.` | `.` | `\$6,590` | `.` | `\$9,571` | `\$4,267` | `.` | `.` | `.` | **`\$23,004`** | **`\$49,136`** | `\$147,408` | `350k` |
+| **2021** | `\$6,689` | `\$2,466` | `\$1,371` | `.` | `\$3,022` | `.` | `.` | **`\$10,433`** | `.` | `.` | `.` | `.` | **`\$23,981`** | `\$71,942` | `350k` |
+| **2022** | `.` | `.` | `\$6,327` | `.` | `.` | `FAIL` | `P1` | `P1` | `FAIL` | `P1` | `P1` | `P1` | **`\$6,327`** | `\$18,982` | `350k` |
+| **2023** | `P1` | `P2` | `P2` | `\$1,547` | `\$601` | `\$1,057` | `.` | `.` | `.` | `.` | `\$5,973` | `.` | **`\$9,179`** | `\$27,537` | `125k` |
+| **2024** | `.` | `.` | `\$10,915` | `.` | `\$2,554` | `\$5,545` | `\$11,893` | `\$12,189` | `\$687` | `.` | `.` | `.` | **`\$43,783`** | `\$131,349` | `200k` |
+| **2025** | `\$918` | `.` | `.` | `\$2,649` | `.` | `\$11,149` | `.` | `\$14,606` | **`\$21,797`** | **`\$20,600`** | `.` | `\$3,238` | **`\$74,958`** | `\$224,875` | `350k` |
+| **2026** | `\$6,732` | `.` | `.` | `\$6,883` | **`\$19,439`** | `.` | `.` | `\$3,562` | `.` | `.` | `.` | — | **`\$36,617`** | `\$109,851` | **`400k`** |
+
+### B. Ultra-Safe Comparison: **`Rule B | Safe` (`1.50× / 1.25× -> 1.00×`) — Month-End + Scaling**
+- **Result (`11.86` yrs, `1H` Continuous):** **`\$205,816` Net Cash** (`\$617,447` at `3×`) | `49` Checks (`Avg \$4,200`) | **`0 / 1` Blows (`0` eval blows!)** | **`88.1%` Funded** | **`12` Scale-Ups (`\$300k` @ `95%`)**.
+
+| Year | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | **`\$100k` Net** | **`\$300k` Net** | End Tier |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **2015** | `P1` | `P1` | `P1` | `P1` | `P2` | `P2` | `P2` | `P2` | `P2` | `FUND` | `\$1,884` | `.` | **`\$1,884`** | `\$5,651` | `100k` |
+| **2016** | `.` | `.` | `.` | `\$1,467` | `.` | `\$2,284` | `.` | `\$957` | `.` | `.` | `.` | `.` | **`\$4,707`** | `\$14,122` | `125k` |
+| **2017** | `\$502` | `.` | `\$1,337` | `.` | `.` | `.` | `.` | `.` | `\$8,978` | `\$4,654` | `\$2,398` | `.` | **`\$17,869`** | `\$53,606` | `150k` |
+| **2018** | `\$3,078` | `.` | `.` | `.` | `.` | `.` | `.` | `\$1,751` | `.` | `.` | `.` | `.` | **`\$4,829`** | `\$14,487` | `175k` |
+| **2019** | `\$6,539` | `\$1,258` | `\$4,392` | `\$5,089` | `.` | `.` | `\$1,390` | `.` | `\$1,175` | `\$5,105` | `.` | `\$1,023` | **`\$25,971`** | `\$77,913` | `200k` |
+| **2020** | `\$3,651` | `.` | `.` | `.` | `\$4,218` | `.` | `\$6,410` | `\$2,695` | `.` | `.` | `.` | `\$14,591` | **`\$31,564`** | `\$94,692` | `250k` |
+| **2021** | `\$3,439` | `\$1,691` | `\$940` | `.` | `\$2,072` | `.` | `.` | `\$7,154` | `.` | `.` | `.` | `.` | **`\$15,296`** | `\$45,889` | `300k` |
+| **2022** | `.` | `.` | `\$4,339` | `.` | `.` | `.` | `.` | `.` | `FAIL` | `P1` | `P1` | `P1` | **`\$4,339`** | `\$13,017` | `300k` |
+| **2023** | `P1` | `P2` | `P2` | `P2` | `FUND` | `\$3,115` | `.` | `.` | `.` | `.` | `\$4,000` | `.` | **`\$7,115`** | `\$21,346` | `125k` |
+| **2024** | `.` | `\$569` | `\$3,119` | `.` | `\$1,602` | `\$3,479` | `\$7,982` | `\$7,689` | `.` | `\$2,819` | `.` | `.` | **`\$27,259`** | `\$81,778` | `175k` |
+| **2025** | `.` | `.` | `.` | `\$1,370` | `.` | `\$7,371` | `.` | `\$8,504` | `\$12,851` | `\$11,793` | `.` | `\$1,753` | **`\$43,642`** | `\$130,926` | `250k` |
+| **2026** | `\$3,644` | `.` | `.` | `\$3,726` | `\$11,939` | `.` | `.` | `\$2,030` | `.` | `.` | `.` | — | **`\$21,340`** | `\$64,020` | **`300k`** |
+
+*(Also tested: `Rule C | Sweet` with Month-End + Scaling produces **`\$175,725`** (`48` checks, `1/1` blow, `84.0%` funded, `MaxTier \$350k`) — `Rule B | Safe` (`\$205,816`, `73.1%` `1H` pass, `0` eval blows) outperforms `Rule C | Sweet` on every metric.)*
 
 ---
 
-## 5. Monthly Payout Ledgers (`1H` Continuous Floating DD, `2015 – Nov 2026`)
+## 5. Payout Monte Carlo (`5,000` Paths | Month-End + Scaling `\$100K → \$500K`)
 
-### A. **`Sweet ★` (`2.00× / 1.50× -> 1.25×`)** — **`$87,153` Net** (`$261,459` at `3×`) | `78` Checks (`Avg $1,135`) | `3 / 3` Blows | `74.0%` Funded
-- **Key Events:** `P1 2015-03-06 → FUNDED 2015-05-22` | `BLOWN(FD) 2016-01-21` (`$91.7k`) → re-funded `2016-06-09` | `BLOWN(FD) 2016-10-05` (`$91.9k`) → `BLOWN(P2) 2017-05-17` (`-$4,045`) → re-funded `2017-09-29` | `BLOWN(FD) 2021-12-03` (`$92.0k`) → `BLOWN(P2) 2022-06-20` & `2022-09-22` → re-funded **`2023-04-03` (zero blows `2023–2026`!)**.
+| Profile (`Month-End + Scaling`) | Horizon | Checks Med (`Mean`) | Check Med (`Mean`) | **`\$100k` Net Med (`P10 → P90`)** | `$/mo` (`$100k` / `$300k`) | Blows (`Ev/Fd`) | Med Max Tier | `P(Net>0)` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Rule B Sweet ★`** (`2.0/1.5->1.25×`) | **`1-Yr`** | `4` (`3.6`) | `\$3,006` (`\$3,604`) | **`\$10,394`** (`\$0 → \$28,396`) | `\$866` / `\$2,598` | `0.33 / 0.14` | `\$125k` | `88.5%` |
+| | **`2-Yr`** | `9` (`9.1`) | `\$3,451` (`\$4,426`) | **`\$34,826`** (`\$11,496 → \$75,294`) | `\$1,451` / `\$4,353` | `0.42 / 0.40` | `\$175k` | `99.0%` |
+| | **`5-Yr`** | `26` (`26.0`) | `\$4,255` (`\$6,853`) | **`\$148,155`** (`\$66,749 → \$337,818`) | `\$2,469` / `\$7,408` | `0.73 / 1.25` | `\$350k` | `100.0%` |
+| | **`11.83-Yr`** | `65` (`64.7`) | `\$5,260` (`\$8,676`) | **`\$524,488`** (`\$263,598 → \$909,719`) | **`\$3,694`** / `\$11,081` | `1.44 / 3.18` | **`\$500k`** | `100.0%` |
+| **`Rule B Safe`** (`1.5/1.25->1.00×`) | **`1-Yr`** | `3` (`2.9`) | `\$2,374` (`\$2,792`) | **`\$6,178`** (`-\$455 → \$18,587`) | `\$515` / `\$1,545` | `0.18 / 0.05` | `\$100k` | `80.4%` |
+| | **`2-Yr`** | `8` (`8.2`) | `\$2,658` (`\$3,302`) | **`\$24,086`** (`\$7,070 → \$50,228`) | `\$1,004` / `\$3,011` | `0.22 / 0.18` | `\$150k` | `98.0%` |
+| | **`5-Yr`** | `25` (`24.9`) | `\$3,575` (`\$5,178`) | **`\$111,613`** (`\$49,694 → \$230,520`) | `\$1,860` / `\$5,581` | `0.32 / 0.63` | `\$300k` | `100.0%` |
+| | **`11.83-Yr`** | `64` (`63.5`) | `\$4,745` (`\$7,682`) | **`\$460,754`** (`\$217,326 → \$797,630`) | **`\$3,245`** / `\$9,734` | `0.56 / 1.67` | **`\$500k`** | `100.0%` |
+| `Rule C Sweet` (`2.0/1.5->1.25×`) | `11.83-Yr` | `58` (`57.9`) | `\$3,943` (`\$6,381`) | `\$329,886` (`\$160,196 → \$637,797`) | `\$2,323` / `\$6,970` | `0.86 / 2.02` | `\$500k` | `100.0%` |
 
-| Year | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | **`$100k` Net** | **`$300k` Net** |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **2015** | `P1` | `P1` | `P1` | `P2` | `FUND` | `.` | `.` | `.` | `.` | `$617` | `$2.1k(2)` | `.` | **`$2,714`** | `$8,141` |
-| **2016** | `FAIL` | `P1` | `P1` | `P2` | `P2` | `$790` | `$2,207` | `$2.1k(2)` | `.` | `FAIL` | `P1` | `P1` | **`$5,055`** | `$15,165` |
-| **2017** | `P1` | `P2` | `P2` | `P2` | `FAIL` | `P1` | `P1` | `P1` | `FUND` | `$1.6k(2)` | `$3.4k(2)` | `.` | **`$5,013`** | `$15,040` |
-| **2018** | `$2.0k(2)` | `.` | `.` | `.` | `.` | `.` | `.` | `.` | `.` | `$1,450` | `.` | `.` | **`$3,417`** | `$10,251` |
-| **2019** | `$1,907` | `$1.7k(2)` | `$1,084` | `$2.1k(2)` | `$683` | `.` | `$1,321` | `.` | `.` | `$1,058` | `.` | `.` | **`$9,860`** | `$29,581` |
-| **2020** | `$1,422` | `$1.3k(2)` | `.` | `.` | `$797` | `.` | `$1.5k(2)` | `$1,727` | `$742` | `.` | `$1,178` | `$3.0k(2)` | **`$11,683`** | `$35,048` |
-| **2021** | `$1,828` | `$1,239` | `.` | `.` | `$2.0k(2)` | `.` | `.` | `$1.2k(2)` | `$1,331` | `.` | `.` | `FAIL` | **`$7,631`** | `$22,894` |
-| **2022** | `P1` | `P1` | `P1` | `P2` | `P2` | `FAIL` | `P1` | `P1` | `FAIL` | `P1` | `P1` | `P1` | **`$0`** | `$0` |
-| **2023** | `P1` | `P2` | `P2` | `$800` | `$1,048` | `$1,112` | `.` | `.` | `.` | `.` | `$2.5k(2)` | `.` | **`$5,507`** | `$16,520` |
-| **2024** | `$1,574` | `.` | `$1.5k(2)` | `$4.1k(2)` | `$570` | `.` | **`$7.0k(3)`** | `$1.6k(2)` | `.` | `$1.4k(2)` | `.` | `.` | **`$17,730`** | `$53,189` |
-| **2025** | `.` | `$792` | `.` | `.` | `$615` | `$2.4k(2)` | `$948` | `$1.3k(2)` | `$2.5k(2)` | `$4.6k(2)` | `$645` | `$669` | **`$14,462`** | `$43,387` |
-| **2026** | `$2.4k(2)` | `.` | `.` | `$605` | `$1.7k(2)` | `$768` | `.` | `.` | `.` | `.` | `.` | — | **`$5,446`** | `$16,338` |
+*(Compare unscaled `14-Day` baseline `Rule B Sweet`: `\$87,153` `1H` / `\$190,648` MC; switching to **Month-End payouts only** lifts `1H` to `\$135,776`, and adding **High Stakes Scaling** lifts it to **`\$316,577` `1H` / `\$524,488` MC**.)*
 
-### B. **`Safe` (`1.50× / 1.25× -> 1.00×`)** — **`$79,409` Net** (`$238,227` at `3×`) | `75` Checks (`Avg $1,059`) | `0 / 2` Blows | `81.7%` Funded
-- `2015: $1,677` | `2016: $5,130` | `2017: $9,530` | `2018: $2,915` | `2019: $8,839` | `2020: $9,006` | `2021: $6,289` | `2022: $0` | `2023: $3,534` | `2024: $16,152` | `2025: $12,490` | `2026: $3,847`.
-
----
-
-## 6. Payout Monte Carlo Across Horizons (`5,000` Trade-Exact Block-Bootstrap Paths)
-
-| Preset | Horizon | Payouts Med (`P25–P75`, Mean) | Check Med (`Mean`, `$4k` Cap%) | Gross Med | Mean Fees (`Mean Ref`) | **`$100k` Net Med (`P10 → P90`)** | `$/mo` (`$100k` / `$300k`) | Blows (`Ev / Fd`) | `P(Net>0)` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`Sweet ★`** (`2.0/1.5->1.25×`) | **`1-Yr`** | **`6`** (`3–10`, `6.6`) | **`$1,308`** (`$1,666`, `7.5%`) | `$9,861` | `$685` (`$459`) | **`$9,758`** (`$248 → $21,656`) | `$813` / `$2,440` | `0.33 / 0.18` | **`90.6%`** |
-| | **`2-Yr`** | **`17`** (`12–22`, `16.8`) | **`$1,292`** (`$1,661`, `7.7%`) | `$27,267` | `$908` (`$622`) | **`$27,039`** (`$10,697 → $44,995`) | `$1,127` / `$3,380` | `0.47 / 0.53` | **`99.1%`** |
-| | **`5-Yr`** | **`48`** (`40–55`, `47.6`) | **`$1,271`** (`$1,641`, `7.5%`) | `$77,558` | `$1,525` (`$1,082`) | **`$77,036`** (`$49,616 → $106,072`) | `$1,284` / `$3,852` | `0.82 / 1.53` | **`100.0%`** |
-| | **`11.83-Yr`** | **`117`** (`106–130`, `117.4`) | **`$1,271`** (`$1,639`, `7.4%`) | `$191,708` | `$2,972` (`$2,154`) | **`$191,094`** (`$147,979 → $236,329`) | `$1,346` / `$4,037` | `1.64 / 3.89` | **`100.0%`** |
-| **`Safe`** (`1.5/1.25->1.00×`) | **`1-Yr`** | `5` (`2–8`, `5.2`) | `$1,108` (`$1,408`, `3.4%`) | `$6,217` | `$564` (`$408`) | `$6,151` (`-$455 → $15,904`) | `$513` / `$1,538` | `0.18 / 0.06` | `83.3%` |
-| | **`2-Yr`** | `15` (`10–20`, `14.8`) | `$1,087` (`$1,397`, `3.4%`) | `$20,253` | `$672` (`$515`) | `$20,157` (`$6,821 → $34,454`) | `$840` / `$2,520` | `0.23 / 0.25` | `98.2%` |
-| | **`5-Yr`** | `44` (`36–52`, `44.1`) | `$1,065` (`$1,379`, `3.3%`) | `$60,460` | `$965` (`$759`) | `$60,243` (`$38,148 → $83,574`) | `$1,004` / `$3,012` | `0.35 / 0.77` | `100.0%` |
-| | **`11.83-Yr`** | `111` (`99–123`, `110.5`) | `$1,067` (`$1,378`, `3.3%`) | `$151,833` | `$1,668` (`$1,339`) | `$151,597` (`$116,166 → $188,133`) | `$1,068` / `$3,203` | `0.61 / 2.05` | `100.0%` |
-
-![The5ers High Stakes Rule B Monte Carlo](../artifacts/the5ers_rule_b_highstakes_mc.png)
+![The5ers High Stakes Rule B Month-End Scaling MC](../artifacts/the5ers_rule_b_highstakes_mc.png)

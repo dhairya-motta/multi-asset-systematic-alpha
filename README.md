@@ -130,6 +130,13 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ![V2b Constrained Capital Monte Carlo](artifacts/v2b_final_blueprint_monte_carlo.png)
 
+### The5ers High Stakes `$100K` (`2-Step Standard`) Exact Rules & Day-1 Runbook (`Rule B` + Month-End Scaling)
+- **Exact Prop Rules:** Unlimited days | P1 `+8%` & P2 `+5%` (`>=3` profitable days `>= +0.5%` closed/day) | **`4%` Daily Loss (`-$4,000`)** from `00:00` `max(Balance, Equity)` | **`8%` Static Loss (`$92,000` floor)** | `$455` refundable fee (`+$40` P1 reward) | `14d` payouts (`80% → 100%` split, `$500` min, `$4,000` cap on `$100k` tier) | Scaling `+10%` cumulative net profit (`$100k → $500k`, withdrawals don't reset progress) | Strict **`±2 min`** high-impact news rule.
+- **How to Run Starting Today (`mt5/ConfigE_10Engine_Master_EA.mq5 v4.10`):**
+  1. Run 2–4w on a free The5ers MT5 Demo first to verify all 6 Market Watch symbols, `1:25` index margin, and Gold `StopsLevel`.
+  2. Keep **`InpPropRuleMode = PROP_RULE_B`** (zero same-symbol or cross-index hedging), **`InpDailyMaxLossUsd = 3600`** (`$100k` tier), and **`InpUseNewsGuard = true` (`±5 min`)**; use **`Sweet` (`2.00× P1 → 1.50× P2 → 1.25× Funded`)** for fast passes (`110.2d` med clean / `133.3d` w/ retries, **`$316,577` `1H` / `$524,488` MC**) or **`Safe` (`1.50× → 1.25× → 1.00×`)** for `73.1%` real-time `1H` pass & `0` eval blows (`155.1d` med clean, **`$205,816` `1H` / `$460,754` MC**).
+  3. **Take payouts ONLY at Month-End** once funded (not every 14 days) to keep intramonth DD cushion, and update `InpPropRefCapital` / `InpDailyMaxLossUsd` on each `+10%` scale-up (`$125k → $4,500`, `$150k → $5,400`, `$200k → $7,200`). Full month-by-month scaling ledger & cohorts: [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
+
 ---
 
 ## 6. Production MetaTrader 5 Execution Engine & Reproducibility
@@ -149,7 +156,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
-- **The5ers High Stakes (`4%/8%`) + `Rule B` Anti-Hedge Ledger & MC:** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md)
+- **The5ers High Stakes (`4%/8%`) Exact Rules, Day-1 Launch Runbook & Month-End Scaling Ledger (`Rule B`):** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — `Sweet (2.00/1.50->1.25×)` w/ Month-End payouts & Scaling reaches **`$316,577` `1H` net (`1/1` blow, `$524,488` MC Med)** and **`110.2d` med clean eval pass** (`Safe 1.50/1.25->1.00×` delivers **`73.1%` `1H` pass, `0` eval blows, `$205,816` `1H` / `$460,754` MC**).
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)
 - Complete Strategy Specifications & `11E` Variant Note: [`docs/STRATEGY_RULES.md`](docs/STRATEGY_RULES.md)
 - Transaction Costs, Overnight Swaps & Ablation Audits: [`docs/FRICTION_AND_COMMISSIONS.md`](docs/FRICTION_AND_COMMISSIONS.md)

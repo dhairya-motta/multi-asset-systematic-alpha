@@ -67,10 +67,9 @@ All prop simulations enforce FundedNext 2-Step Static mechanics across **`2015-0
 
 ---
 
-## 4. Production The5ers High Stakes (`4%` Daily / `8%` Static) + `Rule B` Anti-Hedge Profile
+## 4. Production The5ers High Stakes (`4%` Daily / `8%` Static) + `Rule B` Month-End Scaling Profile
 
-For strict prop-firm compliance (**zero same-symbol hedging AND zero cross-index opposite positions** across `NQ`, `SPX500`, `DE40`, `JPXJPY`) under **The5ers High Stakes `$100K` (`2-Step Standard`)**, we run **`Rule B` + `Sweet (2.00× P1 / 1.50× P2 -> 1.25× Funded)`** (or `Safe 1.50× / 1.25× -> 1.00×` for `0` eval blows):
-- **`1H` Continuous Audit (`2015–2026`, `4,448` Rule B trades):** **`$87,153`** net (`$261,459` at `3×`), `78` payouts (`$1,135` avg), `3 / 3` blows, worst `1H` daily dip `-$4,045` (`-$3,567` P1 / `-$3,797` Funded).
-- **Eval Pass Time (`10k` MC):** `75.6%` clean first-try pass (`110.2d` median / `128.9d` mean; `133.3d` / `162.1d` w/ retries, `1.33×` avg attempts).
-- **Rolling Daily Cohort (`3,065` Daily Starts):** `72.1%` closed pass (`108d` med) / `53.7%` `1H`-floating pass (`132d` med, `11.3` funded/mo).
-- **Full Ledger, Cohorts & MC Tables:** See [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](THE5ERS_HIGH_STAKES_RULE_B.md) and `python scripts/run_the5ers_rule_b_audit.py`.
+For zero hedging anywhere (**no same-symbol hedge AND no cross-index opposite positions** across `NQ`, `SPX500`, `DE40`, `JPXJPY`) under **The5ers High Stakes `$100K` (`2-Step Standard`)**, take payouts at **Month-End only** and scale `+10%` per tier (`$100K → $500K`):
+- **`Rule B Sweet ★` (`2.00× / 1.50× -> 1.25×` | Month-End + Scaling):** **`$316,577`** `1H` continuous net (`$949,730` at `3×`), `52` checks (`$6,097` avg), `1/1` blow (`90.1%` funded, reaches `$400k`). **Eval Pass Time (`10k` MC):** `75.6%` clean (`110.2d` med / `128.9d` mean; `133.3d` / `162.1d` w/ retries). **MC Payout Med (`11.83-Yr`):** **`$524,488`** (`$3,694/mo`, `MedTier $500k`).
+- **`Rule B Safe` (`1.50× / 1.25× -> 1.00×` | Month-End + Scaling):** **`$205,816`** `1H` net (`$617,447` at `3×`), `0/1` blows (`0` eval blows), `73.1%` real-time `1H` cohort pass rate (`155.1d` clean med), **`$460,754`** `11.83-Yr` MC median.
+- **Exact Rules, Day-1 Launch Runbook, Full Month-Wise Ledgers & MC:** See [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](THE5ERS_HIGH_STAKES_RULE_B.md) and `python scripts/run_the5ers_rule_b_audit.py`.
