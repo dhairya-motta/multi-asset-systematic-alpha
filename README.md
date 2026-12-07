@@ -10,28 +10,34 @@
 An institutional, zero-lookahead, **swap-adjusted `9-Engine` (`Rule B` anti-hedge) & `10-Engine` systematic trading framework** across **6 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), and G10 FX (**`EURUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years).
 
 > **Zero-Illusion Reality Check (Read First!):**  
-> Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and allowed cross-index hedging. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E + Rule B`** and re-benchmarked the entire portfolio WITH real CFD overnight swaps:
-> - **Realistic `9E Rule B` (`2015–2026` w/ Real CFD Swaps, `4,271` trades):** **`$410,651`** compounding (`12.65%` CAGR, `-13.15%` Max DD, **`1.33` Sharpe**, **`PF 1.25`**) | **`$245,289`** non-compounding (`$100k` fixed, **`$1,016/mo`**, `12.25%/yr`).
+> Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and `XAUUSD` `$7/lot` ECN commissions. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E`** and benchmarked **both production versions** with **all realistic frictions** (`Spreads + $7/lot EURUSD & $7.05/lot XAUUSD ECN Comm + Empirical Directional MT5 Swaps incl. 3× Wed + 1H Continuous Floating Equity`):
+> - **Version B — Personal Unrestricted (`No Rule B`, `5,559` trades, `1.0×`):** **`$509,971`** compounding (**`14.72%` CAGR**, `-13.80%` `1H` Float DD, **`1.42` Sharpe**, **`PF 1.22`**) | **`$270,393`** fixed (`$1,192/mo`, `14.36%/yr`). Under Heavy Live Stress: **`$340,382`** (`10.88%` CAGR).
+> - **Version A — Prop-Safe `Rule B` (`4,271` trades, `1.0×`):** **`$389,578`** compounding (**`12.15%` CAGR**, `-14.15%` `1H` Float DD, **`1.29` Sharpe**, **`PF 1.25`**) | **`$243,151`** fixed (`$1,001/mo`, `12.07%/yr`). *(On The5ers High Stakes w/ `Strict $4k Cap`: `Sweet $136,613–$146,482`, `Safe $121,908–$122,993`.)*
 > - **Live MT5 Tester (`ICMarketsSC-Demo`, `2025.01–2026.11`, `v4.10` w/ `E1_GM` `10018` bug):** **`+$34,406.38`** net after `-$24,972` swaps & `-$1,011` comm (`PF 1.17`, `MT5 Sharpe 0.92` / `Daily Sharpe 1.07`, `316` Rule B blocks, `5` Daily Guard protections). *(Fixed `ret=10018` in `v4.20` and set `9E` default in `v4.21`.)*
-> - **Full Audit & Lessons:** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) & [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
+> - **Full Dual-Version Audit & Guides:** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md) | [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) | [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
 
 ### Research & Execution Integrity Standards
 - **Zero-Lookahead & Sub-Bar (`1m`) Fill Mechanics:** Next-bar open fills, limit TP capped at target, stop-outs penalized for adverse gaps, chronological `exit_dt` close ordering.
-- **Real CFD Overnight Carry & Prop Constraints:** Enforces empirical `ICMarkets` overnight swaps (`DE40 -$10.31/d`, `USTEC -$7.13/d`, `JP225 -$4.24/d`, `US500 -$3.62/d`, `XAUUSD -$1.71/d` @ `1.0x`), `EURUSD` raw `$7/lot` + `3×` Wed swaps, `Rule B` anti-hedge filtering, `1H` continuous equity MAE, and **The5ers' strict `$4,000` payout cap across all scaled tiers**.
+- **Full Broker Friction Stack:** Enforces `ICMarkets` directional overnight swaps (`DE40 -$10.835/d L / -$2.80/d S`, `USTEC -$7.135/d L`, `JP225 -$4.245/d`, `US500 -$3.620/d`, `XAUUSD -$1.955/d L / $0 S` @ `1.0x`), raw ECN commissions (`$7/lot EURUSD` + `$7.05/lot XAUUSD`), `3×` Wed rollovers, **Heavy Live Slippage Stress** tier, true `1H` open floating DD, margin utilization, and **The5ers' strict `$4,000` payout cap across all scaled tiers**.
 
 ---
 
-## 1. Realistic Performance (`9E Rule B` + Real CFD Swaps) vs. Historical Pre-Swap Reference
+## 1. Realistic Performance (`9E` — Personal Unrestricted vs. `Rule B`, All Frictions)
 
-### A. Verified **`9E` (`Rule B` + Real CFD Swaps, `4,271` Trades, `2015–Nov 2026`, `$100,000` Base)**
+### A. **`9E` Personal `$100K` Matrix (`Version B: No Rule B` vs. `Version A: Rule B` | Directional Swaps + Raw ECN Comm)**
 
-| Risk Tier (`Gold Manip / 8 Others`) | **Compounding** End Eq (`CAGR` / `MaxDD` / `Sharpe`) | **Fixed `$100k` Non-Comp** End Eq (`Ann` / `$/mo` / `MaxDD`) | Pre-Swap `Comp / Fixed` Ref |
-| :--- | :---: | :---: | :---: |
-| **`1.0×` Safe Base** (`0.35% / 0.15%`) | **`$410,651`** (`12.65%` / `-13.15%` / **`1.33`**) | **`$245,289`** (`12.25%` / **`$1,016/mo`** / `-13.93%`) | `$754.1k` / `$306.3k` |
-| **`1.5×` Mildly Risky** (`0.525% / 0.225%`) | **`$807,611`** (`19.25%` / `-19.17%` / **`1.33`**) | **`$317,933`** (`18.37%` / **`$1,524/mo`** / `-20.89%`) | `$2.01M` / `$409.4k` |
-| **`2.0×` Moderate Risky** (`0.70% / 0.30%`) | **`$1,557,279`** (`26.04%` / `-24.84%` / **`1.34`**) | **`$390,577`** (`24.49%` / **`$2,032/mo`** / `-27.85%`) | `$5.23M` / `$512.6k` |
-| `3.0×` High Risky (`1.05% / 0.45%`) | `$5,461,524` (`40.10%` / `-35.17%` / `1.34`) | `$535,866` (`36.74%` / `$3,048/mo` / `-41.78%`) | `$33.39M` / `$718.9k` |
-| `4.0×` Max Risky (`1.40% / 0.60%`) | `$17,738,833` (`54.73%` / `-44.28%` / `1.35`) | `$681,154` (`48.99%` / `$4,064/mo` / `-55.71%`) | `$196.7M` / `$925.2k` |
+| Risk Tier (`Gold Manip / 8 Others`) | **Unrestricted (`No Rule B`)** Comp (`CAGR` / `1H DD` / `Sh`) | **Unrestricted Fixed `$/mo`** | **`Rule B`** Comp (`CAGR` / `1H DD` / `Sh`) | **`Rule B` Fixed `$/mo`** | **Heavy Stress `No Rule B` Comp** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`1.0×` Safe Base** (`0.35% / 0.15%`) | **`$509,971`** (`14.72%` / `-13.80%` / **`1.42`**) | **`$270,393`** (**`$1,192/mo`**) | `$389,578` (`12.15%` / `-14.15%` / `1.29`) | `$243,151` (`$1,001/mo`) | **`$340,382`** (`10.88%`) |
+| **`1.25×` Sweet Funded** (`0.438% / 0.188%`) | **`$749,206`** (`18.50%` / `-16.99%` / `1.41`) | **`$312,991`** (**`$1,489/mo`**) | `$535,586` (`15.20%` / `-17.40%` / `1.28`) | `$278,939` (`$1,251/mo`) | `$452,509` (`13.57%`) |
+| **`1.5×` Mildly Risky** (`0.525% / 0.225%`) | **`$1,091,104`** (`22.32%` / `-20.07%` / `1.41`) | **`$355,590`** (**`$1,787/mo`**) | `$730,191` (`18.25%` / `-20.55%` / `1.28`) | `$314,727` (`$1,502/mo`) | **`$596,600`** (`16.25%`) |
+| **`2.0×` Moderate Risky** (`0.70% / 0.30%`) | **`$2,255,722`** (`30.04%` / `-25.96%` / `1.41`) | **`$440,786`** (**`$2,383/mo`**) | `$1,324,421` (`24.33%` / `-26.52%` / `1.27`) | `$386,302` (`$2,002/mo`) | `$1,012,086` (`21.54%`) |
+| `3.0×` High Risky (`1.05% / 0.45%`) | `$8,737,501` (`45.76%` / `-36.62%` / `1.40`) | `$611,180` (`$3,575/mo`) | `$3,966,085` (`36.37%` / `-37.30%` / `1.26`) | `$529,453` (`$3,003/mo`) | `$2,651,626` (`31.82%`) |
+| `4.0×` Max Risky (`1.40% / 0.60%`) | `$29,884,501` (`61.68%` / `-45.93%` / `1.39`) | `$781,573` (`$4,766/mo`) | `$10,546,499` (`48.09%` / `-46.65%` / `1.24`) | `$672,605` (`$4,004/mo`) | `$6,167,328` (`41.55%`) |
+
+> **Full Personal Report (All Monthly Ledgers, Per-Engine Friction, Margin Load & Charts):** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md)
+
+![Personal 100k Rule B vs Unrestricted](artifacts/personal_100k_rule_b_vs_unrestricted.png)
 
 ### B. Historical Pre-Swap `10E` Unfiltered Reference (`$100,000` Base, Zero Index/Gold Carry)
 
@@ -160,6 +166,7 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ```bash
 pip install -r requirements.txt
+python scripts/run_dual_version_personal_and_ruleb_audit.py # Personal $100k: Unrestricted (No Rule B) vs Rule B (All Frictions)
 python scripts/run_9e_realistic_audit.py            # Realistic 9E Rule B + Real CFD Swaps + Strict $4k Cap MC
 python scripts/run_the5ers_rule_b_audit.py          # The5ers High Stakes + Rule B (1H Ledger, Cohorts & MC)
 python scripts/run_full_portfolio_audit.py          # Unlevered 1x-4x compounding & constrained allocation tiers
@@ -172,6 +179,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
+- **Personal `$100K` Report (`Version B Unrestricted` vs. `Version A Rule B`, All Real Frictions & Monthly Ledgers):** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md)
 - **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
 - **The5ers High Stakes (`4%/8%`, Strict `$4k` Cap) `9E` Monthly Ledgers, Pass Times & Scaling:** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — Swap-adjusted `9E` **`$146,482` (`Sweet`) / `$122,993` (`Safe`)** `1H` continuous net with Month-End payouts & Scaling.
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)

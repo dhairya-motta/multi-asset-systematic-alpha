@@ -109,6 +109,8 @@ Use [`mt5/ConfigE_10Engine_Master_EA.mq5`](../mt5/ConfigE_10Engine_Master_EA.mq5
 | | **`5-Yr`** | `21` | `\$3,541` (`45.2%`) | **`\$58,055`** (`\$23,788 → \$114,849`) | `\$968` / `\$2,903` | `0.61 / 0.77` | `\$200k` | `99.9%` |
 | | **`11.83-Yr`** | `68` | `\$4,000` (`67.9%`) | **`\$223,350`** (`\$101,856 → \$412,897`) | **`\$1,573`** / `\$4,719` | `0.97 / 1.65` | `\$450k` | `100.0%` |
 
+> **Strictest Full-Commission & Directional-Swap Parity Check:** Adding the `$7.05/lot` `XAUUSD` Raw ECN commission and directional MT5 swaps (`DE40 -$10.835/d L`, `XAUUSD -$1.955/d L`) refines the `1H` Month-End totals to **`$136,613` Net** (`$138,888` wired, `47` checks, `5/2` blows, `73.2%` funded, `MaxTier $250k`) on **`Sweet`**, **`$121,908` Net** (`$122,363` wired, `43` checks, `1/1` blow, `80.2%` funded, `MaxTier $250k`) on **`Safe`**, and `$129,152` (`9/4` blows) on `Risky`. For **Personal `\$100K` Unrestricted (`No Rule B`) vs. `Rule B`** across all risk tiers, see [`PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md).
+
 ![The5ers High Stakes 9E Rule B Strict 4k Cap MC](../artifacts/the5ers_rule_b_highstakes_mc.png)
 
 ---
