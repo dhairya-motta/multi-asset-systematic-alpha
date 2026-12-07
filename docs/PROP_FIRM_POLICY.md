@@ -67,9 +67,11 @@ All prop simulations enforce FundedNext 2-Step Static mechanics across **`2015-0
 
 ---
 
-## 4. Production The5ers High Stakes (`4%` Daily / `8%` Static) + `Rule B` Month-End Scaling Profile
+## 4. Production The5ers High Stakes (`4%` Daily / `8%` Static / Strict `$4,000` Cap) + `9E Rule B` (Real CFD Swaps)
 
-For zero hedging anywhere (**no same-symbol hedge AND no cross-index opposite positions** across `NQ`, `SPX500`, `DE40`, `JPXJPY`) under **The5ers High Stakes `$100K` (`2-Step Standard`)**, take payouts at **Month-End only** and scale `+10%` per tier (`$100K → $500K`):
-- **`Rule B Sweet ★` (`2.00× / 1.50× -> 1.25×` | Month-End + Scaling):** **`$316,577`** `1H` continuous net (`$949,730` at `3×`), `52` checks (`$6,097` avg), `1/1` blow (`90.1%` funded, reaches `$400k`). **Eval Pass Time (`10k` MC):** `75.6%` clean (`110.2d` med / `128.9d` mean; `133.3d` / `162.1d` w/ retries). **MC Payout Med (`11.83-Yr`):** **`$524,488`** (`$3,694/mo`, `MedTier $500k`).
-- **`Rule B Safe` (`1.50× / 1.25× -> 1.00×` | Month-End + Scaling):** **`$205,816`** `1H` net (`$617,447` at `3×`), `0/1` blows (`0` eval blows), `73.1%` real-time `1H` cohort pass rate (`155.1d` clean med), **`$460,754`** `11.83-Yr` MC median.
-- **Exact Rules, Day-1 Launch Runbook, Full Month-Wise Ledgers & MC:** See [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](THE5ERS_HIGH_STAKES_RULE_B.md) and `python scripts/run_the5ers_rule_b_audit.py`.
+For zero hedging anywhere (**no same-symbol hedge AND no cross-index opposite positions**) under **The5ers High Stakes `$100K` (`2-Step Standard`)**, prune `E10` (`9E` default in `v4.21`), deduct **real empirical CFD overnight swaps (`ICMarkets`)**, take payouts at **Month-End only** (excess stays in balance), and enforce a **strict `$4,000` payout cap across all scaled tiers** (`$100K → $500K`):
+- **`9E Rule B Sweet ★` (`2.00× / 1.50× -> 1.25×` | Month-End + Scaling + `$4k` Cap):** **`$146,482`** `1H` continuous net (`$439,445` at `3×`), `47` checks (`$3,165` avg, `25` cap hits), `5/2` blows (`73.6%` funded, `MaxTier $300k`). **Eval Pass Time (`10k` MC):** `66.2%` clean (`124.6d` med / `147.8d` mean; `166.7d` / `208.5d` w/ retries). **MC Payout Med (`11.83-Yr`):** **`$291,133`** (`$2,050/mo`, `MedTier $500k`). *(Pre-swap uncapped reference was `$316,577` `1H` / `$524,488` MC.)*
+- **`9E Rule B Safe` (`1.50× / 1.25× -> 1.00×` | Month-End + Scaling + `$4k` Cap):** **`$122,993`** `1H` net (`$368,979` at `3×`), **`1/1` blow** (`81.3%` funded, `MaxTier $250k`), `73.5%` clean pass (`182.6d` med clean), **`$223,350`** `11.83-Yr` MC median.
+- **Exact Rules, Day-1 Launch Runbook, Full Month-Wise Ledgers & MC:** See [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](THE5ERS_HIGH_STAKES_RULE_B.md) and `python scripts/run_9e_realistic_audit.py`.
+
+*(Note: Sections 1–3 above reflect historical **pre-swap `10E` FundedNext `5%/10%`** reference runs without index/gold overnight carry.)*

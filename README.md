@@ -1,24 +1,39 @@
 # Multi-Asset Systematic Alpha Portfolio (`Global Indices, Metals & G10 FX | 2015–Nov 2026`)
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Audited Trades](https://img.shields.io/badge/audited__trades-5%2C907-green.svg)]()
-[![Portfolio Sharpe](https://img.shields.io/badge/daily__sharpe-1.99-brightgreen.svg)]()
-[![Intraday DD Breaches](https://img.shields.io/badge/intraday__5pct__breaches-0-success.svg)]()
-[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.00__0__errors-blue.svg)]()
+[![Real Swap 9E Trades](https://img.shields.io/badge/9E__ruleB__trades-4%2C271-green.svg)]()
+[![Swap-Adjusted Sharpe](https://img.shields.io/badge/swap__adj__sharpe-1.33-brightgreen.svg)]()
+[![MT5 Tested](https://img.shields.io/badge/MT5__ICMarkets__2025--26-PF__1.17-blue.svg)]()
+[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.21__0__errors-blue.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-An institutional, zero-lookahead, friction-adjusted **10-engine systematic trading & risk-allocation framework** combining **7 Trend-Following & Liquidity-Manipulation engines** with **3 Volatility-Regime Mean-Reversion engines** across **6 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), and G10 FX (**`EURUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years, `5,907` audited trades, `+1,533.64 R`, stressed `+1,275.09 R`).
+An institutional, zero-lookahead, **swap-adjusted `9-Engine` (`Rule B` anti-hedge) & `10-Engine` systematic trading framework** across **6 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), and G10 FX (**`EURUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years).
+
+> **Zero-Illusion Reality Check (Read First!):**  
+> Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and allowed cross-index hedging. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E + Rule B`** and re-benchmarked the entire portfolio WITH real CFD overnight swaps:
+> - **Realistic `9E Rule B` (`2015–2026` w/ Real CFD Swaps, `4,271` trades):** **`$410,651`** compounding (`12.65%` CAGR, `-13.15%` Max DD, **`1.33` Sharpe**, **`PF 1.25`**) | **`$245,289`** non-compounding (`$100k` fixed, **`$1,016/mo`**, `12.25%/yr`).
+> - **Live MT5 Tester (`ICMarketsSC-Demo`, `2025.01–2026.11`, `v4.10` w/ `E1_GM` `10018` bug):** **`+$34,406.38`** net after `-$24,972` swaps & `-$1,011` comm (`PF 1.17`, `MT5 Sharpe 0.92` / `Daily Sharpe 1.07`, `316` Rule B blocks, `5` Daily Guard protections). *(Fixed `ret=10018` in `v4.20` and set `9E` default in `v4.21`.)*
+> - **Full Audit & Lessons:** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) & [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
 
 ### Research & Execution Integrity Standards
-- **Zero-Lookahead & Realistic Fill Mechanics:** All trades execute strictly on `entry_bar + 1` open (or untouched 50% limit midpoint for daily liquidity sweeps), process portfolio equity in **chronological close order (`exit_dt`)**, cap limit Take-Profits at target price (eliminating positive gap slippage), and penalize stop-outs for adverse opening gaps.
-- **Full Transaction & Carry Cost Modeling:** Deducts native bid-ask spreads, ECN commissions (`$7/lot` Raw on FX), and triple-Wednesday overnight rollover swaps (`-0.70` pips/night Long, `-0.10` pips/night Short on `EURUSD`).
-- **1-Minute Feed Data Repair (`DAX`):** Diagnosed and eliminated EuroStoxx-50 symbol contamination (`3,052–4,490`) inside public HistData `GRXEUR` (`2020-06-15 → 2023-12`) by splicing **clean FXOpen UTC M1 feeds (`2020-02 → 2026-06`)** with HistData (`NY → UTC`), reconstructing `3,401,755` continuous 1-minute bars across all `143/143` months.
+- **Zero-Lookahead & Sub-Bar (`1m`) Fill Mechanics:** Next-bar open fills, limit TP capped at target, stop-outs penalized for adverse gaps, chronological `exit_dt` close ordering.
+- **Real CFD Overnight Carry & Prop Constraints:** Enforces empirical `ICMarkets` overnight swaps (`DE40 -$10.31/d`, `USTEC -$7.13/d`, `JP225 -$4.24/d`, `US500 -$3.62/d`, `XAUUSD -$1.71/d` @ `1.0x`), `EURUSD` raw `$7/lot` + `3×` Wed swaps, `Rule B` anti-hedge filtering, `1H` continuous equity MAE, and **The5ers' strict `$4,000` payout cap across all scaled tiers**.
 
 ---
 
-## 1. Headline Risk-Adjusted Performance & Out-of-Sample Validation
+## 1. Realistic Performance (`9E Rule B` + Real CFD Swaps) vs. Historical Pre-Swap Reference
 
-### Unlevered & Levered Portfolio Compounding (`$100,000` Base Capital, `2015–Nov 2026`)
+### A. Verified **`9E` (`Rule B` + Real CFD Swaps, `4,271` Trades, `2015–Nov 2026`, `$100,000` Base)**
+
+| Risk Tier (`Gold Manip / 8 Others`) | **Compounding** End Eq (`CAGR` / `MaxDD` / `Sharpe`) | **Fixed `$100k` Non-Comp** End Eq (`Ann` / `$/mo` / `MaxDD`) | Pre-Swap `Comp / Fixed` Ref |
+| :--- | :---: | :---: | :---: |
+| **`1.0×` Safe Base** (`0.35% / 0.15%`) | **`$410,651`** (`12.65%` / `-13.15%` / **`1.33`**) | **`$245,289`** (`12.25%` / **`$1,016/mo`** / `-13.93%`) | `$754.1k` / `$306.3k` |
+| **`1.5×` Mildly Risky** (`0.525% / 0.225%`) | **`$807,611`** (`19.25%` / `-19.17%` / **`1.33`**) | **`$317,933`** (`18.37%` / **`$1,524/mo`** / `-20.89%`) | `$2.01M` / `$409.4k` |
+| **`2.0×` Moderate Risky** (`0.70% / 0.30%`) | **`$1,557,279`** (`26.04%` / `-24.84%` / **`1.34`**) | **`$390,577`** (`24.49%` / **`$2,032/mo`** / `-27.85%`) | `$5.23M` / `$512.6k` |
+| `3.0×` High Risky (`1.05% / 0.45%`) | `$5,461,524` (`40.10%` / `-35.17%` / `1.34`) | `$535,866` (`36.74%` / `$3,048/mo` / `-41.78%`) | `$33.39M` / `$718.9k` |
+| `4.0×` Max Risky (`1.40% / 0.60%`) | `$17,738,833` (`54.73%` / `-44.28%` / `1.35`) | `$681,154` (`48.99%` / `$4,064/mo` / `-55.71%`) | `$196.7M` / `$925.2k` |
+
+### B. Historical Pre-Swap `10E` Unfiltered Reference (`$100,000` Base, Zero Index/Gold Carry)
 
 | Risk Tier (`Gold Manip / 9 EMA & MR Engines`) | Ending `$100k` Equity | CAGR | Max DD | Calmar | Daily Sharpe | Daily Sortino |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -130,21 +145,22 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ![V2b Constrained Capital Monte Carlo](artifacts/v2b_final_blueprint_monte_carlo.png)
 
-### The5ers High Stakes `$100K` (`2-Step Standard`) Exact Rules & Day-1 Runbook (`Rule B` + Month-End Scaling)
-- **Exact Prop Rules:** Unlimited days | P1 `+8%` & P2 `+5%` (`>=3` profitable days `>= +0.5%` closed/day) | **`4%` Daily Loss (`-$4,000`)** from `00:00` `max(Balance, Equity)` | **`8%` Static Loss (`$92,000` floor)** | `$455` refundable fee (`+$40` P1 reward) | `14d` payouts (`80% → 100%` split, `$500` min, `$4,000` cap on `$100k` tier) | Scaling `+10%` cumulative net profit (`$100k → $500k`, withdrawals don't reset progress) | Strict **`±2 min`** high-impact news rule.
-- **How to Run Starting Today (`mt5/ConfigE_10Engine_Master_EA.mq5 v4.10`):**
-  1. Run 2–4w on a free The5ers MT5 Demo first to verify all 6 Market Watch symbols, `1:25` index margin, and Gold `StopsLevel`.
-  2. Keep **`InpPropRuleMode = PROP_RULE_B`** (zero same-symbol or cross-index hedging), **`InpDailyMaxLossUsd = 3600`** (`$100k` tier), and **`InpUseNewsGuard = true` (`±5 min`)**; use **`Sweet` (`2.00× P1 → 1.50× P2 → 1.25× Funded`)** for fast passes (`110.2d` med clean / `133.3d` w/ retries, **`$316,577` `1H` / `$524,488` MC**) or **`Safe` (`1.50× → 1.25× → 1.00×`)** for `73.1%` real-time `1H` pass & `0` eval blows (`155.1d` med clean, **`$205,816` `1H` / `$460,754` MC**).
-  3. **Take payouts ONLY at Month-End** once funded (not every 14 days) to keep intramonth DD cushion, and update `InpPropRefCapital` / `InpDailyMaxLossUsd` on each `+10%` scale-up (`$125k → $4,500`, `$150k → $5,400`, `$200k → $7,200`). Full month-by-month scaling ledger & cohorts: [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
+### The5ers High Stakes `$100K` (`9E` + `Rule B` + Real CFD Swaps + Strict `$4,000` Payout Cap)
+- **Exact Prop Rules:** Unlimited days | P1 `+8%` & P2 `+5%` (`>=3` profitable days `>= +0.5%` closed/day) | **`4%` Daily Loss (`-$4,000`)** from `00:00` `max(Balance, Equity)` | **`8%` Static Loss (`$92,000` floor)** | `$455` refundable fee (`+$40` P1 reward) | **`$4,000` strict payout cap** per cycle (`$500` min, excess stays in balance) | Scaling `+10%` cumulative net profit (`$100k → $500k`) | Strict **`±2 min`** red-folder news rule.
+- **Real Swap-Adjusted `1H` Results (`Month-End + Scaling`, `Strict $4k Cap`):**
+  - **`9E Sweet` (`2.00× P1 → 1.50× P2 → 1.25× Funded`):** **`$146,482`** `1H` net (`$439,445` at `3×`, `5/2` blows, `124.6d` med clean / `166.7d` w/ retries, `11.83-Yr` MC Med **`$291,133`**).
+  - **`9E Safe` (`1.50× P1 → 1.25× P2 → 1.00× Funded`):** **`$122,993`** `1H` net (`$368,979` at `3×`, **`1/1` blow**, `73.5%` clean pass, `11.83-Yr` MC Med **`$223,350`**).
+- **How to Run Starting Today (`mt5/ConfigE_10Engine_Master_EA.mq5 v4.21`):** `InpEnable_SPX_MR = false` (`9E` default), `InpPropRuleMode = PROP_RULE_B`, `InpDailyMaxLossUsd = 3600`, `InpUseNewsGuard = true` (`±5 min`), test 2–4w on a free The5ers Demo first, and request payouts **at Month-End only** (not every 14d). Full ledgers & cohorts: [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
 
 ---
 
 ## 6. Production MetaTrader 5 Execution Engine & Reproducibility
 
-- **Live Multi-Symbol MQL5 EA (`v4.10`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) executes all 10 engines autonomously across broker symbol aliases (`USTEC/NAS100`, `DE40/DAX30/GER40`, `US500/SPX500/SP500`, `JP225/JPN225`, `XAUUSD`, `EURUSD`), enforces **`Rule B` anti-hedging** (no same-symbol or cross-index opposite trades), `±5 min` MT5 Economic Calendar news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily circuit breaker (`-$3,600` default for The5ers `4%` daily limit), `OrderCalcMargin` check, and spread-to-SL rollover filtering.
+- **Live Multi-Symbol MQL5 EA (`v4.21`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) defaults to **`9E` (`E10 SPX MR` disabled due to `-86%` CFD swap drag)**, enforces **`Rule B` anti-hedging** (no same-symbol or cross-index opposite trades), `IsMarketSessionOpen()` + `10018` rollover retry, `±5 min` MT5 Economic Calendar news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily guard (`-$3,600`), `OrderCalcMargin`, and spread rollover protection.
 
 ```bash
 pip install -r requirements.txt
+python scripts/run_9e_realistic_audit.py            # Realistic 9E Rule B + Real CFD Swaps + Strict $4k Cap MC
 python scripts/run_the5ers_rule_b_audit.py          # The5ers High Stakes + Rule B (1H Ledger, Cohorts & MC)
 python scripts/run_full_portfolio_audit.py          # Unlevered 1x-4x compounding & constrained allocation tiers
 python scripts/run_monthly_ledger.py                # 143-month return matrices & payout schedules
@@ -156,8 +172,8 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
-- **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Step-by-step framework covering data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
-- **The5ers High Stakes (`4%/8%`) Exact Rules, Day-1 Launch Runbook & Month-End Scaling Ledger (`Rule B`):** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — Includes pre-swap and real-CFD-swap numbers (`9E` swap-pruned **`$145,289` (`PF 1.25`, `1.30` Sharpe)** at `1.0×` / **`$246,452` MC Med** on `Sweet`).
+- **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
+- **The5ers High Stakes (`4%/8%`, Strict `$4k` Cap) `9E` Monthly Ledgers, Pass Times & Scaling:** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — Swap-adjusted `9E` **`$146,482` (`Sweet`) / `$122,993` (`Safe`)** `1H` continuous net with Month-End payouts & Scaling.
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)
 - Complete Strategy Specifications & `11E` Variant Note: [`docs/STRATEGY_RULES.md`](docs/STRATEGY_RULES.md)
 - Transaction Costs, Overnight Swaps & Ablation Audits: [`docs/FRICTION_AND_COMMISSIONS.md`](docs/FRICTION_AND_COMMISSIONS.md)

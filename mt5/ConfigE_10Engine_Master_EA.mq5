@@ -3,8 +3,8 @@
 //|   10-Engine Multi-Asset Trend, Manipulation & Mean-Reversion     |
 //| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) |
 //+------------------------------------------------------------------+
-#property copyright "Dhairya Motta — Config E 10-Engine Portfolio"
-#property version   "4.20"
+#property copyright "Dhairya Motta — Config E 9E/10E Portfolio"
+#property version   "4.21"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -70,8 +70,8 @@ input bool InpEnable_SPX    = true; // Enable E5: SPX 4h EMA 25/50 6RR LongOnly
 input bool InpEnable_JPX    = true; // Enable E6: JPX 30m EMA 5/15 10RR LongOnly
 input bool InpEnable_EUR    = true; // Enable E7: EURUSD 1h EMA 30/50 4RR BothDirs
 input bool InpEnable_NQ_MR  = true; // Enable E8: NQ 4h BB(25,2.5)+ADX<25 3RR BothDirs
-input bool InpEnable_XAU_MR = true; // Enable E9: Gold 1H BB(30,1.75)+SMA200 Snap 3RR BothDirs
-input bool InpEnable_SPX_MR = true; // Enable E10: SPX 4H BB(30,2.50) Snap 2RR BothDirs
+input bool InpEnable_XAU_MR = true;  // Enable E9: Gold 1H BB(30,1.75)+SMA200 Snap 3RR BothDirs
+input bool InpEnable_SPX_MR = false; // Enable E10: SPX 4H BB(30,2.50) (Disabled in 9E: -86% swap drag on CFDs)
 
 #define MAGIC_GM      61001
 #define MAGIC_NQ      61002

@@ -265,7 +265,7 @@ def run_1h_the5ers_full_ledger(df_tr, h1_idx, px_map, m1, m2, mf, payout_mode='M
                     events.append(f"SCALE->{int(acc_size/1000)}k({int(splits_ladder[tier_idx]*100)}%) {str(h1_idx[h])[:10]}")
 
             split = splits_ladder[tier_idx] if use_scaling else 0.80
-            cap_usd = (4000.0 if tier_idx == 0 else 999999.0)
+            cap_usd = 4000.0  # Strict The5ers $4,000 payout cap per withdrawal cycle across all tiers (excess rolls over in balance)
             trig_bal = acc_size + (500.0 / split)
             due = ((dc - anchor_day) >= 14) if payout_mode == '14D' else (is_month_end_hr[h] and (dc - anchor_day) >= 14)
             if due and cb >= trig_bal:
@@ -376,7 +376,7 @@ def _mc_payout_horizon_nb(t_rets, d_start, d_end, n_bd, n_blocks, m1, m2, m_fund
                             b = acc + ex; day_open = b; cum_prof = 0.0; prof_days = 0; day_pnl = 0.0
                         if payout_mode_code == 0 and td_since_pay >= 10:
                             sp = splits[tidx] if use_scaling else 0.80
-                            cap_u = 4000.0 if tidx == 0 else 999999.0
+                            cap_u = 4000.0
                             if b >= acc + (500.0 / sp):
                                 av = (b - acc) * sp
                                 if av >= cap_u: pay = cap_u; b -= (cap_u / sp)
@@ -386,7 +386,7 @@ def _mc_payout_horizon_nb(t_rets, d_start, d_end, n_bd, n_blocks, m1, m2, m_fund
                 if day_pnl >= 0.005 * (acc if phase == 3 else 100000.0): prof_days += 1
             if payout_mode_code == 1 and phase == 3 and td_since_pay >= 10:
                 sp = splits[tidx] if use_scaling else 0.80
-                cap_u = 4000.0 if tidx == 0 else 999999.0
+                cap_u = 4000.0
                 if b >= acc + (500.0 / sp):
                     av = (b - acc) * sp
                     if av >= cap_u: pay = cap_u; b -= (cap_u / sp)
