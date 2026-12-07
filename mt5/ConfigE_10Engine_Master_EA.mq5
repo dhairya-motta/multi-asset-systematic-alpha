@@ -4,7 +4,7 @@
 //| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) |
 //+------------------------------------------------------------------+
 #property copyright "Dhairya Motta — Config E 10-Engine Portfolio"
-#property version   "4.10"
+#property version   "4.20"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -135,6 +135,28 @@ bool IsEquityIndexSym(const string sym)
 {
    if(sym == "") return false;
    return (sym == g_symNQ || sym == g_symDAX || sym == g_symSPX || sym == g_symJPX);
+}
+
+bool IsMarketSessionOpen(const string sym)
+{
+   if(sym == "") return false;
+   if(SymbolInfoInteger(sym, SYMBOL_TRADE_MODE) != SYMBOL_TRADE_MODE_FULL) return false;
+   datetime now = TimeCurrent();
+   MqlDateTime dt;
+   TimeToStruct(now, dt);
+   int secNow = dt.hour * 3600 + dt.min * 60 + dt.sec;
+   datetime fT = 0, tT = 0;
+   for(int s = 0; s < 8; s++)
+   {
+      if(!SymbolInfoSessionTrade(sym, (ENUM_DAY_OF_WEEK)dt.day_of_week, s, fT, tT))
+         break;
+      int fSec = (int)(fT % 86400);
+      int tSec = (tT >= 86400) ? 86400 : (int)(tT % 86400);
+      if(tSec == 0) tSec = 86400;
+      if(secNow >= fSec && secNow < tSec)
+         return true;
+   }
+   return false;
 }
 
 bool IsAntiHedgeBlocked(const string sym, ENUM_ORDER_TYPE otype, string &reason)
@@ -368,7 +390,7 @@ int CountPendingOrders(long magic)
 //+------------------------------------------------------------------+
 void CheckBarMaxHold(const string sym, ENUM_TIMEFRAMES tf, long magic, int maxBars)
 {
-   if(sym == "" || maxBars <= 0) return;
+   if(sym == "" || maxBars <= 0 || !IsMarketSessionOpen(sym)) return;
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       if(!g_pos.SelectByIndex(i)) continue;
@@ -419,32 +441,33 @@ void EmergencyFlattenAll(const string reason)
 //+------------------------------------------------------------------+
 //| Helper: Normalize & Place Market Order                           |
 //+------------------------------------------------------------------+
-void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, double rrTarget, double baseWeight, long magic, const string tag)
+// Returns false ONLY when broker rejects with TRADE_RETCODE_MARKET_CLOSED (10018) so bar signal can retry on market open
+bool OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, double rrTarget, double baseWeight, long magic, const string tag)
 {
    string blkReason = "";
    if(IsAntiHedgeBlocked(sym, otype, blkReason))
    {
       PrintFormat("[%s] Blocked by Anti-Hedge Guard: %s", tag, blkReason);
-      return;
+      return true;
    }
 
    string newsEv = "";
    if(IsHighImpactNewsWindow(newsEv))
    {
       PrintFormat("[%s] Skipped entry near High-Impact News (%s, +/- %d min).", tag, newsEv, InpNewsBufferMin);
-      return;
+      return true;
    }
 
    int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
    double ask = SymbolInfoDouble(sym, SYMBOL_ASK);
    double bid = SymbolInfoDouble(sym, SYMBOL_BID);
-   if(ask <= 0.0 || bid <= 0.0) return;
+   if(ask <= 0.0 || bid <= 0.0) return true;
 
    if(InpMaxSpreadRiskFrac > 0.0 && riskDist > 0.0 && (ask - bid) > riskDist * InpMaxSpreadRiskFrac)
    {
       PrintFormat("[%s] Rollover/Wide Spread Guard on %s: spread=%.5f > %.2fx riskDist=%.5f. Skipped.",
                   tag, sym, (ask - bid), InpMaxSpreadRiskFrac, riskDist);
-      return;
+      return true;
    }
 
    double ep = (otype == ORDER_TYPE_BUY) ? ask : bid;
@@ -457,7 +480,7 @@ void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
    if(MathAbs(ep - sl) <= minStopPts || MathAbs(tp - ep) <= minStopPts)
    {
       PrintFormat("[%s] Stop/TP inside broker StopsLevel on %s. Skipped.", tag, sym);
-      return;
+      return true;
    }
 
    double riskUsd = GetRiskDollars(baseWeight);
@@ -465,7 +488,7 @@ void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
    if(lots <= 0.0)
    {
       PrintFormat("[%s] Calculated lots=0 on %s (Risk=$%.2f, Dist=%.5f).", tag, sym, riskUsd, riskDist);
-      return;
+      return true;
    }
 
    if(InpCheckFreeMargin)
@@ -477,7 +500,7 @@ void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
          if(freeM < marginReq * 1.05)
          {
             PrintFormat("[%s] Insufficient FreeMargin on %s for %.2f lots (Req=$%.2f, Free=$%.2f).", tag, sym, lots, marginReq, freeM);
-            return;
+            return true;
          }
       }
    }
@@ -489,10 +512,16 @@ void OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
              : g_trade.Sell(lots, sym, 0.0, sl, tp, tag);
 
    if(ok)
+   {
       PrintFormat("[%s] Opened %s %.2f lots on %s @ ~%.*f SL=%.*f TP=%.*f (Risk ~$%.2f)",
                   tag, (otype == ORDER_TYPE_BUY ? "BUY" : "SELL"), lots, sym, digits, ep, digits, sl, digits, tp, riskUsd);
-   else
-      PrintFormat("[%s] OrderSend failed on %s: ret=%d %s", tag, sym, g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
+      return true;
+   }
+   uint ret = g_trade.ResultRetcode();
+   if(ret == TRADE_RETCODE_MARKET_CLOSED)
+      return false;
+   PrintFormat("[%s] OrderSend failed on %s: ret=%d %s", tag, sym, ret, g_trade.ResultRetcodeDescription());
+   return true;
 }
 
 //+------------------------------------------------------------------+
@@ -506,10 +535,10 @@ void ProcessEmaEngine(const string sym, ENUM_TIMEFRAMES tf, int hFast, int hSlow
 
    datetime curBar = iTime(sym, tf, 0);
    if(curBar == 0 || curBar == lastBar) return;
-   lastBar = curBar;
+   if(!IsMarketSessionOpen(sym)) return;
 
    CheckBarMaxHold(sym, tf, magic, maxHoldBars);
-   if(CountPositions(magic) > 0) return;
+   if(CountPositions(magic) > 0) { lastBar = curBar; return; }
 
    double ef[], es[];
    ArraySetAsSeries(ef, true);
@@ -518,8 +547,8 @@ void ProcessEmaEngine(const string sym, ENUM_TIMEFRAMES tf, int hFast, int hSlow
 
    bool bull = (ef[2] <= es[2]) && (ef[1] > es[1]);
    bool bear = (ef[2] >= es[2]) && (ef[1] < es[1]);
-   if(!bull && !bear) return;
-   if(longOnly && !bull) return;
+   if(!bull && !bear) { lastBar = curBar; return; }
+   if(longOnly && !bull) { lastBar = curBar; return; }
 
    double risk = 0.0;
    if(useSwingSL)
@@ -539,7 +568,8 @@ void ProcessEmaEngine(const string sym, ENUM_TIMEFRAMES tf, int hFast, int hSlow
       risk = MathMax(2.0 * atr[1], minRisk);
    }
 
-   OpenMarketTrade(sym, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, rrTarget, baseWeight, magic, tag);
+   if(OpenMarketTrade(sym, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, rrTarget, baseWeight, magic, tag))
+      lastBar = curBar;
 }
 
 //+------------------------------------------------------------------+
@@ -552,10 +582,10 @@ void ProcessNQMeanReversion()
 
    datetime curBar = iTime(g_symNQ, PERIOD_H4, 0);
    if(curBar == 0 || curBar == g_lastBar_NQ_MR) return;
-   g_lastBar_NQ_MR = curBar;
+   if(!IsMarketSessionOpen(g_symNQ)) return;
 
    CheckBarMaxHold(g_symNQ, PERIOD_H4, MAGIC_NQ_MR, 300);
-   if(CountPositions(MAGIC_NQ_MR) > 0) return;
+   if(CountPositions(MAGIC_NQ_MR) > 0) { g_lastBar_NQ_MR = curBar; return; }
 
    double bbUp[], bbLo[], adx[], atr[];
    ArraySetAsSeries(bbUp, true);
@@ -568,17 +598,18 @@ void ProcessNQMeanReversion()
    if(CopyBuffer(g_hNQMR_Adx,   0, 0, 2, adx)  < 2) return;
    if(CopyBuffer(g_hNQMR_Atr,   0, 0, 2, atr)  < 2) return;
 
-   if(adx[1] >= 25.0) return;
+   if(adx[1] >= 25.0) { g_lastBar_NQ_MR = curBar; return; }
 
    double cl1 = iClose(g_symNQ, PERIOD_H4, 1);
    if(cl1 <= 0.0) return;
 
    bool bull = (cl1 < bbLo[1]);
    bool bear = (cl1 > bbUp[1]);
-   if(!bull && !bear) return;
+   if(!bull && !bear) { g_lastBar_NQ_MR = curBar; return; }
 
    double risk = MathMax(2.5 * atr[1], 5.0);
-   OpenMarketTrade(g_symNQ, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 3.0, 0.0015, MAGIC_NQ_MR, "E8_NQ_4h_BB");
+   if(OpenMarketTrade(g_symNQ, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 3.0, 0.0015, MAGIC_NQ_MR, "E8_NQ_4h_BB"))
+      g_lastBar_NQ_MR = curBar;
 }
 
 //+------------------------------------------------------------------+
@@ -591,10 +622,10 @@ void ProcessXAUMeanReversion()
 
    datetime curBar = iTime(g_symGold, PERIOD_H1, 0);
    if(curBar == 0 || curBar == g_lastBar_XAU_MR) return;
-   g_lastBar_XAU_MR = curBar;
+   if(!IsMarketSessionOpen(g_symGold)) return;
 
    CheckBarMaxHold(g_symGold, PERIOD_H1, MAGIC_XAU_MR, 300);
-   if(CountPositions(MAGIC_XAU_MR) > 0) return;
+   if(CountPositions(MAGIC_XAU_MR) > 0) { g_lastBar_XAU_MR = curBar; return; }
 
    double bbUp[], bbLo[], sma[], atr[];
    ArraySetAsSeries(bbUp, true);
@@ -613,10 +644,11 @@ void ProcessXAUMeanReversion()
 
    bool bull = (cl2 < bbLo[2]) && (cl1 >= bbLo[1]) && (cl1 > sma[1]);
    bool bear = (cl2 > bbUp[2]) && (cl1 <= bbUp[1]) && (cl1 < sma[1]);
-   if(!bull && !bear) return;
+   if(!bull && !bear) { g_lastBar_XAU_MR = curBar; return; }
 
    double risk = MathMax(3.0 * atr[1], 2.0);
-   OpenMarketTrade(g_symGold, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 3.0, 0.0015, MAGIC_XAU_MR, "E9_XAU_1h_BB");
+   if(OpenMarketTrade(g_symGold, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 3.0, 0.0015, MAGIC_XAU_MR, "E9_XAU_1h_BB"))
+      g_lastBar_XAU_MR = curBar;
 }
 
 //+------------------------------------------------------------------+
@@ -629,10 +661,10 @@ void ProcessSPXMeanReversion()
 
    datetime curBar = iTime(g_symSPX, PERIOD_H4, 0);
    if(curBar == 0 || curBar == g_lastBar_SPX_MR) return;
-   g_lastBar_SPX_MR = curBar;
+   if(!IsMarketSessionOpen(g_symSPX)) return;
 
    CheckBarMaxHold(g_symSPX, PERIOD_H4, MAGIC_SPX_MR, 300);
-   if(CountPositions(MAGIC_SPX_MR) > 0) return;
+   if(CountPositions(MAGIC_SPX_MR) > 0) { g_lastBar_SPX_MR = curBar; return; }
 
    double bbUp[], bbLo[], atr[];
    ArraySetAsSeries(bbUp, true);
@@ -649,10 +681,11 @@ void ProcessSPXMeanReversion()
 
    bool bull = (cl2 < bbLo[2]) && (cl1 >= bbLo[1]);
    bool bear = (cl2 > bbUp[2]) && (cl1 <= bbUp[1]);
-   if(!bull && !bear) return;
+   if(!bull && !bear) { g_lastBar_SPX_MR = curBar; return; }
 
    double risk = MathMax(2.5 * atr[1], 2.0);
-   OpenMarketTrade(g_symSPX, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 2.0, 0.0015, MAGIC_SPX_MR, "E10_SPX_4h_BB");
+   if(OpenMarketTrade(g_symSPX, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, 2.0, 0.0015, MAGIC_SPX_MR, "E10_SPX_4h_BB"))
+      g_lastBar_SPX_MR = curBar;
 }
 
 //+------------------------------------------------------------------+
@@ -664,9 +697,9 @@ void ProcessGoldManipulation()
 
    datetime curD1 = iTime(g_symGold, PERIOD_D1, 0);
    if(curD1 == 0 || curD1 == g_lastBar_GM) return;
-   g_lastBar_GM = curD1;
+   if(!IsMarketSessionOpen(g_symGold)) return;
 
-   if(CountPositions(MAGIC_GM) > 0 || CountPendingOrders(MAGIC_GM) > 0) return;
+   if(CountPositions(MAGIC_GM) > 0 || CountPendingOrders(MAGIC_GM) > 0) { g_lastBar_GM = curD1; return; }
 
    double h1 = iHigh(g_symGold, PERIOD_D1, 1), l1 = iLow(g_symGold, PERIOD_D1, 1);
    double o1 = iOpen(g_symGold, PERIOD_D1, 1), c1 = iClose(g_symGold, PERIOD_D1, 1);
@@ -674,7 +707,7 @@ void ProcessGoldManipulation()
    if(h1 <= 0 || h2 <= 0) return;
 
    bool isOutside = (l1 < l2) && (h1 > h2);
-   if(!isOutside) return;
+   if(!isOutside) { g_lastBar_GM = curD1; return; }
 
    double e20[], e50[];
    ArraySetAsSeries(e20, true);
@@ -683,13 +716,13 @@ void ProcessGoldManipulation()
 
    bool bullSig = (c1 > o1) && (e20[1] >= e50[1]);
    bool bearSig = (c1 < o1) && (e20[1] <= e50[1]);
-   if(!bullSig && !bearSig) return;
+   if(!bullSig && !bearSig) { g_lastBar_GM = curD1; return; }
 
    int digits = (int)SymbolInfoInteger(g_symGold, SYMBOL_DIGITS);
    double entryP = NormalizeDouble((h1 + l1) * 0.5, digits);
    double slP    = NormalizeDouble(bullSig ? l1 : h1, digits);
    double riskPts = MathAbs(entryP - slP);
-   if(riskPts < 0.50) return;
+   if(riskPts < 0.50) { g_lastBar_GM = curD1; return; }
 
    double tpP = NormalizeDouble(bullSig ? (entryP + 2.0 * riskPts) : (entryP - 2.0 * riskPts), digits);
    double ask = SymbolInfoDouble(g_symGold, SYMBOL_ASK);
@@ -702,25 +735,29 @@ void ProcessGoldManipulation()
    if(IsAntiHedgeBlocked(g_symGold, calcType, blkReason))
    {
       PrintFormat("[E1_GM] Blocked by Anti-Hedge Guard: %s", blkReason);
+      g_lastBar_GM = curD1;
       return;
    }
    string newsEv = "";
    if(IsHighImpactNewsWindow(newsEv))
    {
       PrintFormat("[E1_GM] Skipped limit placement near High-Impact News (%s).", newsEv);
+      g_lastBar_GM = curD1;
       return;
    }
    double lots = CalcLotsByRisk(g_symGold, calcType, entryP, slP, riskUsd);
-   if(lots <= 0.0) return;
+   if(lots <= 0.0) { g_lastBar_GM = curD1; return; }
 
    if(bullSig && entryP >= ask - minDist)
    {
       PrintFormat("[E1_GM] 50%% BuyLimit %.2f >= Ask %.2f — skipping invalid limit placement.", entryP, ask);
+      g_lastBar_GM = curD1;
       return;
    }
    if(!bullSig && entryP <= bid + minDist)
    {
       PrintFormat("[E1_GM] 50%% SellLimit %.2f <= Bid %.2f — skipping invalid limit placement.", entryP, bid);
+      g_lastBar_GM = curD1;
       return;
    }
 
@@ -731,10 +768,18 @@ void ProcessGoldManipulation()
              : g_trade.SellLimit(lots, entryP, g_symGold, slP, tpP, ORDER_TIME_SPECIFIED, expiry, "E1_GoldManip");
 
    if(ok)
+   {
+      g_lastBar_GM = curD1;
       PrintFormat("[E1_GM] Placed %s %.2f lots on %s @ %.2f SL=%.2f TP=%.2f (Exp 72h)",
                   (bullSig ? "BUY_LIMIT" : "SELL_LIMIT"), lots, g_symGold, entryP, slP, tpP);
+   }
    else
-      PrintFormat("[E1_GM] Limit failed: ret=%d %s", g_trade.ResultRetcode(), g_trade.ResultRetcodeDescription());
+   {
+      uint ret = g_trade.ResultRetcode();
+      if(ret == TRADE_RETCODE_MARKET_CLOSED) return; // retry once broker D1 session opens
+      g_lastBar_GM = curD1;
+      PrintFormat("[E1_GM] Limit failed: ret=%d %s", ret, g_trade.ResultRetcodeDescription());
+   }
 }
 
 //+------------------------------------------------------------------+
