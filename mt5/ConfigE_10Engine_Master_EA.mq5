@@ -4,7 +4,7 @@
 //| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) |
 //+------------------------------------------------------------------+
 #property copyright "Dhairya Motta — Config E 9E/10E Portfolio"
-#property version   "4.21"
+#property version   "4.22"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -35,6 +35,13 @@ enum ENUM_PROP_HEDGE_RULE
    PROP_RULE_C    = 3  // Rule C: Rule B + Cap Max Indices Same Direction
 };
 
+enum ENUM_REGIME_MODE
+{
+   REGIME_BASELINE_9E    = 0, // Choice 1: Baseline 9E (No D1 SMA50 Regime Filter)
+   REGIME_R6_SMA50_TILT  = 1, // Choice 2: R6 Tilt (1.20x D1 SMA50 Aligned / 0.65x Counter) ★ Recommended
+   REGIME_R5_PROP_SHIELD = 2  // Choice 3: R5 Prop-Shield (Binary Trend @ D1 SMA50 + MR All)
+};
+
 input group "=== PORTFOLIO RISK SETTINGS ==="
 input ENUM_PORTFOLIO_MODE InpMode             = MODE_5ERS_SWEET_P1; // Portfolio Risk Preset
 input double              InpCustomMult       = 1.00;               // Custom Risk Multiplier (MODE_CUSTOM only)
@@ -52,6 +59,12 @@ input int                  InpNewsBufferMin       = 5;           // News Blackou
 input bool                 InpCancelPendingInNews = true;        // Delete E1 Limit Order During Red-Folder News
 input bool                 InpCheckFreeMargin     = true;        // Pre-Check OrderCalcMargin Before Entry
 input double               InpMaxSpreadRiskFrac   = 0.25;        // Max Spread Fraction of Stop Distance (Rollover Guard)
+
+input group "=== D1 SMA(50) REGIME OVERLAY (CHOICES 1, 2 & 3) ==="
+input ENUM_REGIME_MODE InpRegimeMode        = REGIME_R6_SMA50_TILT; // Regime Mode (Baseline / R6 Tilt / R5 Shield)
+input int              InpRegimeSmaLen      = 50;                   // Completed Daily Close SMA Period (D-1)
+input double           InpSma50AlignedMult  = 1.20;                 // Choice 2: Trend Risk Mult When Aligned w/ D1 SMA(50)
+input double           InpSma50CounterMult  = 0.65;                 // Choice 2: Trend Risk Mult When Counter D1 SMA(50)
 
 input group "=== BROKER SYMBOL NAMES (Auto-Aliases Supported) ==="
 input string InpSymGold = "XAUUSD"; // Gold Symbol (XAUUSD)
@@ -315,6 +328,39 @@ double GetRiskDollars(double baseWeight)
    return cap * baseWeight * GetActiveMultiplier();
 }
 
+bool IsMeanReversionMagic(long magic)
+{
+   return (magic == MAGIC_NQ_MR || magic == MAGIC_XAU_MR || magic == MAGIC_SPX_MR);
+}
+
+// Strict zero-lookahead D-1 close vs D1 SMA(50) regime multiplier for Trend/Breakout (E1-E7)
+// MR engines (E8-E10) always retain 1.00x; returns 0.00 to block counter-trend entries in REGIME_R5_PROP_SHIELD.
+double GetRegimeRiskMult(const string sym, ENUM_ORDER_TYPE otype, long magic)
+{
+   if(InpRegimeMode == REGIME_BASELINE_9E || IsMeanReversionMagic(magic))
+      return 1.00;
+   if(sym == "" || InpRegimeSmaLen <= 1)
+      return 1.00;
+
+   double sum = 0.0;
+   double cl1 = iClose(sym, PERIOD_D1, 1);
+   if(cl1 <= 0.0) return 1.00;
+   for(int k = 1; k <= InpRegimeSmaLen; k++)
+   {
+      double ck = iClose(sym, PERIOD_D1, k);
+      if(ck <= 0.0) return 1.00;
+      sum += ck;
+   }
+   double sma = sum / (double)InpRegimeSmaLen;
+   bool aligned = (otype == ORDER_TYPE_BUY || otype == ORDER_TYPE_BUY_LIMIT) ? (cl1 > sma) : (cl1 < sma);
+
+   if(InpRegimeMode == REGIME_R6_SMA50_TILT)
+      return aligned ? InpSma50AlignedMult : InpSma50CounterMult;
+   if(InpRegimeMode == REGIME_R5_PROP_SHIELD)
+      return aligned ? 1.00 : 0.00;
+   return 1.00;
+}
+
 //+------------------------------------------------------------------+
 //| Helper: Exact Multi-Currency Risk-Based Lot Sizing               |
 //+------------------------------------------------------------------+
@@ -444,6 +490,13 @@ void EmergencyFlattenAll(const string reason)
 // Returns false ONLY when broker rejects with TRADE_RETCODE_MARKET_CLOSED (10018) so bar signal can retry on market open
 bool OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, double rrTarget, double baseWeight, long magic, const string tag)
 {
+   double regimeMult = GetRegimeRiskMult(sym, otype, magic);
+   if(regimeMult <= 0.0)
+   {
+      PrintFormat("[%s] Skipped by R5 Prop-Shield (counter D1 SMA%d) on %s.", tag, InpRegimeSmaLen, sym);
+      return true;
+   }
+
    string blkReason = "";
    if(IsAntiHedgeBlocked(sym, otype, blkReason))
    {
@@ -483,7 +536,7 @@ bool OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
       return true;
    }
 
-   double riskUsd = GetRiskDollars(baseWeight);
+   double riskUsd = GetRiskDollars(baseWeight * regimeMult);
    double lots = CalcLotsByRisk(sym, otype, ep, sl, riskUsd);
    if(lots <= 0.0)
    {
@@ -729,8 +782,15 @@ void ProcessGoldManipulation()
    double bid = SymbolInfoDouble(g_symGold, SYMBOL_BID);
    double minDist = (double)SymbolInfoInteger(g_symGold, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(g_symGold, SYMBOL_POINT);
 
-   double riskUsd = GetRiskDollars(0.0035);
    ENUM_ORDER_TYPE calcType = bullSig ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+   double regimeMult = GetRegimeRiskMult(g_symGold, calcType, MAGIC_GM);
+   if(regimeMult <= 0.0)
+   {
+      PrintFormat("[E1_GM] Skipped by R5 Prop-Shield (counter D1 SMA%d).", InpRegimeSmaLen);
+      g_lastBar_GM = curD1;
+      return;
+   }
+   double riskUsd = GetRiskDollars(0.0035 * regimeMult);
    string blkReason = "";
    if(IsAntiHedgeBlocked(g_symGold, calcType, blkReason))
    {
@@ -1007,13 +1067,14 @@ void RunEngines()
       double gmRisk = GetRiskDollars(0.0035);
       double emaRisk = GetRiskDollars(0.0015);
       Comment(StringFormat(
-         "CONFIG E 10-ENGINE EA v4.10 | %s | Rule: %s\n"
+         "CONFIG E 9E/10E MASTER EA v4.22 | %s | Rule: %s | Regime: %s\n"
          "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | EMA/MR Risk: $%.0f | NewsGuard: %s\n"
          "Equity: $%.2f | 00:00 Anchor: $%.2f | DayDrop: $%.2f / $%.0f\n"
          "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d)\n"
          "Gold D1=%d pos + %d lim | Broker Time: %s",
          (InpMode >= MODE_5ERS_SWEET_P1 && InpMode <= MODE_5ERS_SAFE_FD ? "The5ers High Stakes" : "Prop / Personal"),
          (InpPropRuleMode == PROP_RULE_NONE ? "OFF" : (InpPropRuleMode == PROP_RULE_A ? "Rule A" : (InpPropRuleMode == PROP_RULE_B ? "Rule B (No CrossIdx Hedge)" : "Rule C"))),
+         (InpRegimeMode == REGIME_BASELINE_9E ? "Baseline 9E" : (InpRegimeMode == REGIME_R6_SMA50_TILT ? "R6 SMA50 Tilt (1.20/0.65)" : "R5 Prop-Shield (Binary SMA50)")),
          GetActiveMultiplier(), (IsFixedCapitalMode() ? "Fixed Prop" : "Compounding"),
          gmRisk, emaRisk, (InpUseNewsGuard ? StringFormat("+/-%dm", InpNewsBufferMin) : "OFF"),
          eq, g_dayStartEquity, (g_dayStartEquity - eq), InpDailyMaxLossUsd,

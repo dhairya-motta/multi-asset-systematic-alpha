@@ -69,6 +69,16 @@ All **10 portfolio engines** (`5,907` trades across `2015-01-01` to `2026-11-13`
 
 ---
 
+## Portfolio Regime & Anti-Hedge Rules (`v4.22` — `3 Final Choices`)
+- **Active `9E` Production Subset:** Disables `E10 SPX 4H BB30` (`-86%` swap drag on CFDs); runs `E1–E7` Trend/Manipulation + `E8–E9` Mean Reversion.
+- **D1 `SMA(50)` Macro Regime Overlay (`ENUM_REGIME_MODE` on strictly completed `[D-1]` daily close):**
+  1. **Choice 1 (`REGIME_BASELINE_9E`):** `1.00×` weight on all `E1–E9` trades.
+  2. **Choice 2 (`REGIME_R6_SMA50_TILT` ★):** On Trend/Breakout (`E1–E7`), scales risk to **`1.20×`** when aligned with `D1_Close[1] > D1_SMA50[1]` (`<` for Shorts) and **`0.65×`** when counter (`E8–E9` remain `1.00×`). Lifts Personal `1.0×` Sharpe `1.42 → 1.45` (`1H DD -13.8% → -10.0%`) and The5ers `Safe` to **`$183,165` (`0/0` blows)**.
+  3. **Choice 3 (`REGIME_R5_PROP_SHIELD`):** Binary — `E1–E7` enter **`1.00×`** ONLY when aligned with `D1 SMA(50)` (`0.00×` skip when counter; `E8–E9` remain `1.00×`), yielding **`81%–89%`** prop eval pass odds and **`$174,051`** (`0/0` blows) on The5ers `Sweet`.
+- Full rules, matrices & ledgers: [`REGIME_3_CHOICES_AND_SMA50_RULES.md`](REGIME_3_CHOICES_AND_SMA50_RULES.md).
+
+---
+
 ## Multi-Asset Mean-Reversion Research Funnel (`11E` Institutional Variant vs Rejects)
 Every remaining market was screened across `16,740` configs (`15m–4h`) + `49`-cell (`Length 10–50 × StdDev 1.5–3.0`) 3-way split grids:
 - **Held-Out Passing Sleeve (`11E` Uncapped Variant — `DE40 4H BB(40, 2.25) Snap Both 4RR`):** Passed standalone `49`-cell plateau (`17/49 = 34.7%` 3-way green, `N=168`, `+30.0 R`, `PF 1.24`; runner-up `BB(30, 1.75) 3RR` `13/49` = `+60.0 R`), and adding it to `10E` (`11E`) lifts uncapped personal compounding to **`$1,139,255` (`22.76%` CAGR, `2.01` Sharpe, `-10.14%` Max DD)**. However, it was held out of the unified `10E` live allocation because concurrent intraday overlap under a strict `-5%` continuous hourly daily drawdown constraint hit **`-$5,052`** (exceeding the `-$5,000` breach ceiling, vs **`-$4,688`** for clean `10E`).

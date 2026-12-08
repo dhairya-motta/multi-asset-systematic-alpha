@@ -4,15 +4,15 @@
 [![Real Swap 9E Trades](https://img.shields.io/badge/9E__ruleB__trades-4%2C271-green.svg)]()
 [![Swap-Adjusted Sharpe](https://img.shields.io/badge/swap__adj__sharpe-1.33-brightgreen.svg)]()
 [![MT5 Tested](https://img.shields.io/badge/MT5__ICMarkets__2025--26-PF__1.17-blue.svg)]()
-[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.21__0__errors-blue.svg)]()
+[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.22__0__errors-blue.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 An institutional, zero-lookahead, **swap-adjusted `9-Engine` (`Rule B` anti-hedge) & `10-Engine` systematic trading framework** across **6 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), and G10 FX (**`EURUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years).
 
 > **Zero-Illusion Reality Check (Read First!):**  
 > Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and `XAUUSD` `$7/lot` ECN commissions. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E`** and benchmarked **both production versions** with **all realistic frictions** (`Spreads + $7/lot EURUSD & $7.05/lot XAUUSD ECN Comm + Empirical Directional MT5 Swaps incl. 3× Wed + 1H Continuous Floating Equity`):
-> - **Version B — Personal Unrestricted (`No Rule B`, `5,559` trades, `1.0×`):** **`$509,971`** compounding (**`14.72%` CAGR**, `-13.80%` `1H` Float DD, **`1.42` Sharpe**, **`PF 1.22`**) | **`$270,393`** fixed (`$1,192/mo`, `14.36%/yr`). Under Heavy Live Stress: **`$340,382`** (`10.88%` CAGR).
-> - **Version A — Prop-Safe `Rule B` (`4,271` trades, `1.0×`):** **`$389,578`** compounding (**`12.15%` CAGR**, `-14.15%` `1H` Float DD, **`1.29` Sharpe**, **`PF 1.25`**) | **`$243,151`** fixed (`$1,001/mo`, `12.07%/yr`). *(On The5ers High Stakes w/ `Strict $4k Cap`: `Sweet $136,613–$146,482`, `Safe $121,908–$122,993`.)*
+> - **Version B — Personal Unrestricted (`No Rule B`, `5,559` trades, `1.0×`):** Baseline `9E` **`$509,971`** (`14.72%` CAGR, `-13.80%` `1H` DD, **`1.42` Sharpe**) | **With `R6 SMA50 Tilt` ★:** **`$530,144`** (**`15.10%` CAGR**, **`-10.01%` `1H` DD**, **`1.45` Sharpe**, **`1.51` Calmar**) (`1.5×`: **`$1,158,248`** at `-14.71%` DD).
+> - **Version A — Prop-Safe `Rule B` (`4,271` trades, `1.0×`):** Baseline `9E` **`$389,578`** (`12.15%` CAGR, `-14.15%` `1H` DD, `1.29` Sharpe) | **With `R6 SMA50 Tilt` ★:** **`$429,521`** (`13.07%` CAGR, **`-9.13%` `1H` DD**, **`1.35` Sharpe**). *(On The5ers w/ `Strict $4k Cap`: `R6 Safe $183,165` w/ `0/0` blows, `R6 Sweet $151,948`, `R5 Sweet $174,051` w/ `0/0` blows.)*
 > - **Live MT5 Tester (`ICMarketsSC-Demo`, `2025.01–2026.11`, `v4.10` w/ `E1_GM` `10018` bug):** **`+$34,406.38`** net after `-$24,972` swaps & `-$1,011` comm (`PF 1.17`, `MT5 Sharpe 0.92` / `Daily Sharpe 1.07`, `316` Rule B blocks, `5` Daily Guard protections). *(Fixed `ret=10018` in `v4.20` and set `9E` default in `v4.21`.)*
 > - **Full Dual-Version Audit & Guides:** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md) | [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) | [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md).
 
@@ -162,10 +162,11 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ## 6. Production MetaTrader 5 Execution Engine & Reproducibility
 
-- **Live Multi-Symbol MQL5 EA (`v4.21`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) defaults to **`9E` (`E10 SPX MR` disabled due to `-86%` CFD swap drag)**, enforces **`Rule B` anti-hedging** (no same-symbol or cross-index opposite trades), `IsMarketSessionOpen()` + `10018` rollover retry, `±5 min` MT5 Economic Calendar news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily guard (`-$3,600`), `OrderCalcMargin`, and spread rollover protection.
+- **Live Multi-Symbol MQL5 EA (`v4.22`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) defaults to **`9E` (`E10 SPX MR` disabled)** with selectable **`ENUM_REGIME_MODE`** (`REGIME_BASELINE_9E`, **`REGIME_R6_SMA50_TILT` ★ `1.20×/0.65×`**, `REGIME_R5_PROP_SHIELD`), **`Rule B` anti-hedging** (`PROP_RULE_NONE` for Personal / `PROP_RULE_B` for Prop), `IsMarketSessionOpen()` + `10018` rollover retry, `±5 min` news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily guard, `OrderCalcMargin`, and spread rollover protection.
 
 ```bash
 pip install -r requirements.txt
+python scripts/run_regime_choices_audit.py                # 3 Final Choices: Baseline 9E vs R6 SMA50 Tilt vs R5 Prop-Shield
 python scripts/run_dual_version_personal_and_ruleb_audit.py # Personal $100k: Unrestricted (No Rule B) vs Rule B (All Frictions)
 python scripts/run_lot_vs_pct_risk_audit.py                # Dynamic % Risk vs Proportional Fixed-Lot Sizing Audit (Full Frictions)
 python scripts/run_9e_realistic_audit.py            # Realistic 9E Rule B + Real CFD Swaps + Strict $4k Cap MC
@@ -180,6 +181,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
+- **3 Final Regime Choices & `D1 SMA(50)` Overlay Rules (`Baseline` vs. `R6 Tilt` ★ vs. `R5 Prop-Shield`):** [`docs/REGIME_3_CHOICES_AND_SMA50_RULES.md`](docs/REGIME_3_CHOICES_AND_SMA50_RULES.md) — Exact rules, `Personal $100K` + `The5ers` ledgers, `v4.22` inputs, and Volatility/Momentum screening results.
 - **Personal `$100K` Report (`Version B Unrestricted` vs. `Version A Rule B`, All Real Frictions & Monthly Ledgers):** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md)
 - **Dynamic `%` Risk vs. Proportional Fixed-Lot Sizing Audit:** [`docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md`](docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md) — Exact broker lot tables, `1H` DD & Sharpe comparison (`1.42` vs `0.98`), and why ATR `%` risk dominates on both Personal & The5ers.
 - **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
