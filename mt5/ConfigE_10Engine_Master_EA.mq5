@@ -1,10 +1,10 @@
 //+------------------------------------------------------------------+
 //|                               ConfigE_10Engine_Master_EA.mq5     |
-//|   11-Engine Multi-Asset Trend, Manipulation, MR & Crypto Suite   |
-//| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) | BTC(H1 KC+H4 KC) |
+//|   12-Engine Multi-Asset Trend, MR, Crypto & NQ M5 Noise-ER20     |
+//| XAU(D1+H1+H1MR) | USTEC(M15+H4MR+M5ER20) | DE40 | US500 | JP225 | EUR | BTC(C1+C2) |
 //+------------------------------------------------------------------+
-#property copyright "Dhairya Motta — Config E 11-Engine (9E + BTC C1/C2) Portfolio"
-#property version   "4.30"
+#property copyright "Dhairya Motta — Config E 12-Engine (11E + N1 M5 Noise-ER20 Gap) Portfolio"
+#property version   "4.40"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -88,6 +88,12 @@ input bool InpEnable_XAU_MR = true;  // Enable E9: Gold 1H BB(30,1.75)+SMA200 Sn
 input bool InpEnable_SPX_MR = false; // Enable E10: SPX 4H BB(30,2.50) (Disabled in 9E: -86% swap drag)
 input bool InpEnable_BTC_C1 = true;  // Enable C1: BTC 1H Keltner(20,3.0) BOTH 6RR
 input bool InpEnable_BTC_C2 = true;  // Enable C2: BTC 4H Keltner(15,3.0) LONG 3RR
+input bool InpEnable_NQ_ER  = true;  // Enable N1: NQ M5 Noise-ER20 + Cash Gap (0.25% Flat)
+
+input group "=== N1 (NQ M5 NOISE-ER20 GAP) CLOCK & SIZING ==="
+input double InpNqErRiskPct     = 0.25; // N1 Base Risk % @ 1.0x (Default 0.25%)
+input int    InpBrokerUtcWinter = 2;    // Broker Winter UTC Offset (ICMarkets/5ers EET = +2)
+input int    InpBrokerDstRule   = 1;    // Broker DST Rule (0=None, 1=US DST [ICMarkets], 2=EU/EET DST)
 
 #define MAGIC_GM      61001
 #define MAGIC_NQ      61002
@@ -101,6 +107,7 @@ input bool InpEnable_BTC_C2 = true;  // Enable C2: BTC 4H Keltner(15,3.0) LONG 3
 #define MAGIC_SPX_MR  61010
 #define MAGIC_BTC_C1  61011
 #define MAGIC_BTC_C2  61012
+#define MAGIC_NQ_ER   61013
 
 CTrade        g_trade;
 CPositionInfo g_pos;
@@ -128,6 +135,7 @@ int g_hXAUMR_Bands = INVALID_HANDLE, g_hXAUMR_Sma200= INVALID_HANDLE, g_hXAUMR_A
 int g_hSPXMR_Bands = INVALID_HANDLE, g_hSPXMR_Atr   = INVALID_HANDLE;
 int g_hBTC1_Ema20  = INVALID_HANDLE, g_hBTC1_Atr14  = INVALID_HANDLE;
 int g_hBTC2_Ema15  = INVALID_HANDLE, g_hBTC2_Atr14  = INVALID_HANDLE;
+int g_hNQER_Ema16  = INVALID_HANDLE;
 
 // Last processed bar timestamps
 datetime g_lastBar_GM     = 0;
@@ -142,6 +150,16 @@ datetime g_lastBar_XAU_MR = 0;
 datetime g_lastBar_SPX_MR = 0;
 datetime g_lastBar_BTC_C1 = 0;
 datetime g_lastBar_BTC_C2 = 0;
+datetime g_lastBar_NQ_ER  = 0;
+
+// N1 (NQ M5 Noise-ER20 Gap) daily state & 14-session noise cache
+int      g_nqer_ymd         = -1;
+bool     g_nqer_armed       = true;
+double   g_nqer_extreme     = 0.0;
+int      g_nqer_cache_ymd   = -1;
+double   g_nqer_todayOp0930 = 0.0;
+double   g_nqer_prevCl1600  = 0.0;
+double   g_nqer_mNoise[289];
 
 // Daily floating drawdown tracker (persisted via GlobalVariables)
 int      g_guardDayYMD     = -1;
@@ -184,7 +202,7 @@ bool IsMarketSessionOpen(const string sym)
 
 bool IsPortfolioMagic(long magic)
 {
-   return (magic >= MAGIC_GM && magic <= MAGIC_BTC_C2);
+   return (magic >= MAGIC_GM && magic <= MAGIC_NQ_ER);
 }
 
 bool IsAntiHedgeBlocked(const string sym, ENUM_ORDER_TYPE otype, string &reason)
@@ -350,7 +368,7 @@ bool IsMeanReversionMagic(long magic)
 
 bool IsFlatWeightMagic(long magic)
 {
-   return (IsMeanReversionMagic(magic) || magic == MAGIC_BTC_C1 || magic == MAGIC_BTC_C2);
+   return (IsMeanReversionMagic(magic) || magic == MAGIC_BTC_C1 || magic == MAGIC_BTC_C2 || magic == MAGIC_NQ_ER);
 }
 
 // Strict zero-lookahead D-1 close vs D1 SMA(50) regime multiplier for Trend/Breakout (E1-E7)
@@ -545,12 +563,14 @@ bool OpenMarketTrade(const string sym, ENUM_ORDER_TYPE otype, double riskDist, d
 
    double ep = (otype == ORDER_TYPE_BUY) ? ask : bid;
    double sl = (otype == ORDER_TYPE_BUY) ? (ep - riskDist) : (ep + riskDist);
-   double tp = (otype == ORDER_TYPE_BUY) ? (ep + rrTarget * riskDist) : (ep - rrTarget * riskDist);
+   double tp = 0.0;
+   if(rrTarget > 0.0)
+      tp = (otype == ORDER_TYPE_BUY) ? (ep + rrTarget * riskDist) : (ep - rrTarget * riskDist);
    sl = NormalizeDouble(sl, digits);
-   tp = NormalizeDouble(tp, digits);
+   tp = (tp > 0.0) ? NormalizeDouble(tp, digits) : 0.0;
 
    double minStopPts = (double)SymbolInfoInteger(sym, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(sym, SYMBOL_POINT);
-   if(MathAbs(ep - sl) <= minStopPts || MathAbs(tp - ep) <= minStopPts)
+   if(MathAbs(ep - sl) <= minStopPts || (tp > 0.0 && MathAbs(tp - ep) <= minStopPts))
    {
       PrintFormat("[%s] Stop/TP inside broker StopsLevel on %s. Skipped.", tag, sym);
       return true;
@@ -905,6 +925,437 @@ void ProcessKeltnerBreakoutEngine(const string sym, ENUM_TIMEFRAMES tf, int hEma
 }
 
 //+------------------------------------------------------------------+
+//| Helper: Timezone Conversion (Broker Server -> UTC -> New York)   |
+//+------------------------------------------------------------------+
+int CalcNthSundayDay(int year, int mon, int nth)
+{
+   MqlDateTime dt;
+   ZeroMemory(dt);
+   dt.year = year; dt.mon = mon; dt.day = 1;
+   datetime t1 = StructToTime(dt);
+   TimeToStruct(t1, dt);
+   int firstSun = 1 + ((7 - dt.day_of_week) % 7);
+   return firstSun + (nth - 1) * 7;
+}
+
+int CalcLastSundayDay(int year, int mon, int daysInMon)
+{
+   MqlDateTime dt;
+   ZeroMemory(dt);
+   dt.year = year; dt.mon = mon; dt.day = daysInMon;
+   datetime tEnd = StructToTime(dt);
+   TimeToStruct(tEnd, dt);
+   return daysInMon - dt.day_of_week;
+}
+
+bool IsUsDstAtUtc(datetime utcTime)
+{
+   MqlDateTime dt;
+   TimeToStruct(utcTime, dt);
+   MqlDateTime ds; ZeroMemory(ds);
+   ds.year = dt.year; ds.mon = 3; ds.day = CalcNthSundayDay(dt.year, 3, 2); ds.hour = 7;
+   datetime tStart = StructToTime(ds);
+   ds.mon = 11; ds.day = CalcNthSundayDay(dt.year, 11, 1); ds.hour = 6;
+   datetime tEnd = StructToTime(ds);
+   return (utcTime >= tStart && utcTime < tEnd);
+}
+
+bool IsEuDstAtUtc(datetime utcTime)
+{
+   MqlDateTime dt;
+   TimeToStruct(utcTime, dt);
+   MqlDateTime ds; ZeroMemory(ds);
+   ds.year = dt.year; ds.mon = 3; ds.day = CalcLastSundayDay(dt.year, 3, 31); ds.hour = 1;
+   datetime tStart = StructToTime(ds);
+   ds.mon = 10; ds.day = CalcLastSundayDay(dt.year, 10, 31); ds.hour = 1;
+   datetime tEnd = StructToTime(ds);
+   return (utcTime >= tStart && utcTime < tEnd);
+}
+
+datetime ServerToNyTime(datetime srvTime)
+{
+   datetime utcApprox = srvTime - InpBrokerUtcWinter * 3600;
+   int srvDstSec = 0;
+   if(InpBrokerDstRule == 1 && IsUsDstAtUtc(utcApprox)) srvDstSec = 3600;
+   else if(InpBrokerDstRule == 2 && IsEuDstAtUtc(utcApprox)) srvDstSec = 3600;
+   datetime utc = srvTime - (InpBrokerUtcWinter * 3600 + srvDstSec);
+   int nyOffset = IsUsDstAtUtc(utc) ? (-4 * 3600) : (-5 * 3600);
+   return utc + nyOffset;
+}
+
+//+------------------------------------------------------------------+
+//| Rebuild 14-Full-Session Causal Noise Boundary & Today Gap/Open   |
+//+------------------------------------------------------------------+
+void RebuildNqErSessionCache(int todayNyYmd)
+{
+   ArrayInitialize(g_nqer_mNoise, 0.0);
+   g_nqer_todayOp0930 = 0.0;
+   g_nqer_prevCl1600  = 0.0;
+
+   MqlRates rates[];
+   ArraySetAsSeries(rates, false); // chronological: 0 = oldest, n-1 = current forming bar
+   int got = CopyRates(g_symNQ, PERIOD_M5, 0, 8500, rates);
+   if(got < 500) return;
+
+   int    dayYmd[];
+   double dayOp930[];
+   double dayCl1600[];
+   int    dayRthCnt[];
+   double daySlotClose[]; // flattened [dayIdx * 289 + slot]
+
+   int maxDays = 40;
+   ArrayResize(dayYmd, maxDays);
+   ArrayResize(dayOp930, maxDays);
+   ArrayResize(dayCl1600, maxDays);
+   ArrayResize(dayRthCnt, maxDays);
+   ArrayResize(daySlotClose, maxDays * 289);
+   ArrayInitialize(dayYmd, 0);
+   ArrayInitialize(dayOp930, 0.0);
+   ArrayInitialize(dayCl1600, 0.0);
+   ArrayInitialize(dayRthCnt, 0);
+   ArrayInitialize(daySlotClose, 0.0);
+
+   int numDays = 0;
+   int curIdx  = -1;
+   int prevYmd = -1;
+
+   // Exclude forming bar rates[got - 1]
+   for(int i = 0; i < got - 1; i++)
+   {
+      datetime nyOpen = ServerToNyTime(rates[i].time);
+      MqlDateTime dt;
+      TimeToStruct(nyOpen, dt);
+      int ymd = dt.year * 10000 + dt.mon * 100 + dt.day;
+      int openMin = dt.hour * 60 + dt.min;
+
+      if(ymd != prevYmd)
+      {
+         prevYmd = ymd;
+         if(numDays < maxDays)
+         {
+            curIdx = numDays++;
+            dayYmd[curIdx] = ymd;
+         }
+         else
+         {
+            // shift older out
+            for(int d = 0; d < maxDays - 1; d++)
+            {
+               dayYmd[d] = dayYmd[d+1];
+               dayOp930[d] = dayOp930[d+1];
+               dayCl1600[d] = dayCl1600[d+1];
+               dayRthCnt[d] = dayRthCnt[d+1];
+               for(int s = 114; s <= 192; s++)
+                  daySlotClose[d * 289 + s] = daySlotClose[(d+1) * 289 + s];
+            }
+            curIdx = maxDays - 1;
+            dayYmd[curIdx] = ymd; dayOp930[curIdx] = 0.0; dayCl1600[curIdx] = 0.0; dayRthCnt[curIdx] = 0;
+            for(int s = 114; s <= 192; s++) daySlotClose[curIdx * 289 + s] = 0.0;
+         }
+      }
+      if(curIdx < 0) continue;
+
+      if(openMin == 570 && dayOp930[curIdx] <= 0.0)
+         dayOp930[curIdx] = rates[i].open;
+      if(openMin >= 570 && openMin < 960)
+         dayRthCnt[curIdx]++;
+      if(openMin == 955)
+         dayCl1600[curIdx] = rates[i].close;
+
+      int closeMin = openMin + 5;
+      if(closeMin >= 580 && closeMin <= 955 && (closeMin % 5 == 0))
+         daySlotClose[curIdx * 289 + (closeMin / 5)] = rates[i].close;
+   }
+
+   // Extract today's 09:30 NY open (even if still forming bar started at 09:30 NY!)
+   datetime nyLastBar = ServerToNyTime(rates[got - 1].time);
+   MqlDateTime dtl; TimeToStruct(nyLastBar, dtl);
+   if((dtl.year * 10000 + dtl.mon * 100 + dtl.day) == todayNyYmd && (dtl.hour * 60 + dtl.min) == 570)
+   {
+      if(curIdx >= 0 && dayYmd[curIdx] == todayNyYmd && dayOp930[curIdx] <= 0.0)
+         dayOp930[curIdx] = rates[got - 1].open;
+      else if(g_nqer_todayOp0930 <= 0.0)
+         g_nqer_todayOp0930 = rates[got - 1].open;
+   }
+
+   int fullIdx[];
+   ArrayResize(fullIdx, 0);
+   for(int d = 0; d < numDays; d++)
+   {
+      if(dayYmd[d] == todayNyYmd)
+      {
+         if(dayOp930[d] > 0.0) g_nqer_todayOp0930 = dayOp930[d];
+         continue;
+      }
+      if(dayYmd[d] < todayNyYmd && dayOp930[d] > 0.0 && dayCl1600[d] > 0.0 && dayRthCnt[d] >= 66)
+      {
+         int sz = ArraySize(fullIdx);
+         ArrayResize(fullIdx, sz + 1);
+         fullIdx[sz] = d;
+      }
+   }
+
+   int nFull = ArraySize(fullIdx);
+   if(nFull < 14) return;
+   g_nqer_prevCl1600 = dayCl1600[fullIdx[nFull - 1]];
+
+   for(int slot = 116; slot <= 191; slot++)
+   {
+      double sumAbs = 0.0;
+      int cnt = 0;
+      for(int k = nFull - 14; k < nFull; k++)
+      {
+         int di = fullIdx[k];
+         double clS = daySlotClose[di * 289 + slot];
+         if(clS > 0.0 && dayOp930[di] > 0.0)
+         {
+            sumAbs += MathAbs(clS / dayOp930[di] - 1.0);
+            cnt++;
+         }
+      }
+      if(cnt >= 14)
+         g_nqer_mNoise[slot] = sumAbs / 14.0;
+   }
+   g_nqer_cache_ymd = todayNyYmd;
+}
+
+double CalcNqM5Atr14Sma(const string sym)
+{
+   double sumTr = 0.0;
+   for(int k = 1; k <= 14; k++)
+   {
+      double hi = iHigh(sym, PERIOD_M5, k);
+      double lo = iLow(sym, PERIOD_M5, k);
+      double pc = iClose(sym, PERIOD_M5, k + 1);
+      if(hi <= 0.0 || lo <= 0.0 || pc <= 0.0) return 0.0;
+      double tr = MathMax(hi - lo, MathMax(MathAbs(hi - pc), MathAbs(lo - pc)));
+      sumTr += tr;
+   }
+   return sumTr / 14.0;
+}
+
+double CalcNqM5Er20(const string sym)
+{
+   double cl1 = iClose(sym, PERIOD_M5, 1);
+   double cl21 = iClose(sym, PERIOD_M5, 21);
+   if(cl1 <= 0.0 || cl21 <= 0.0) return 0.0;
+   double netChg = MathAbs(cl1 - cl21);
+   double sumAbs = 0.0;
+   for(int k = 1; k <= 20; k++)
+   {
+      double ca = iClose(sym, PERIOD_M5, k);
+      double cb = iClose(sym, PERIOD_M5, k + 1);
+      if(ca <= 0.0 || cb <= 0.0) return 0.0;
+      sumAbs += MathAbs(ca - cb);
+   }
+   return (sumAbs > 0.0) ? (netChg / sumAbs) : 0.0;
+}
+
+//+------------------------------------------------------------------+
+//| Engine 12 (N1): NQ M5 Noise-ER20 + Cash Gap Alignment            |
+//+------------------------------------------------------------------+
+void ProcessNQNoiseER20()
+{
+   if(!InpEnable_NQ_ER || g_symNQ == "" || g_hNQER_Ema16 == INVALID_HANDLE) return;
+
+   datetime nyNow = ServerToNyTime(TimeCurrent());
+   MqlDateTime dtNow;
+   TimeToStruct(nyNow, dtNow);
+   int todayYmd = dtNow.year * 10000 + dtNow.mon * 100 + dtNow.day;
+   int nyMinNow = dtNow.hour * 60 + dtNow.min;
+   string pfx = GetGvPrefix();
+
+   // Reset arming on new NY session date
+   if(todayYmd != g_nqer_ymd)
+   {
+      g_nqer_ymd       = todayYmd;
+      g_nqer_armed     = true;
+      g_nqer_cache_ymd = -1;
+      GlobalVariableSet(pfx + "NQER_YMD", (double)g_nqer_ymd);
+      GlobalVariableSet(pfx + "NQER_ARM", 1.0);
+   }
+
+   int openCnt = CountPositions(MAGIC_NQ_ER);
+
+   // 1. Forced EOD exit from 15:55 NY (zero overnight swap)
+   if(openCnt > 0 && nyMinNow >= 955 && IsMarketSessionOpen(g_symNQ))
+   {
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         if(g_pos.SelectByIndex(i) && g_pos.Magic() == MAGIC_NQ_ER && g_pos.Symbol() == g_symNQ)
+         {
+            g_trade.SetExpertMagicNumber(MAGIC_NQ_ER);
+            if(g_trade.PositionClose(g_pos.Ticket()))
+            {
+               PrintFormat("[N1_NQ_M5_ER20] EOD Flatten at %02d:%02d NY (#%I64u).", dtNow.hour, dtNow.min, g_pos.Ticket());
+               g_nqer_extreme = 0.0;
+               GlobalVariableSet(pfx + "NQER_EXT", 0.0);
+            }
+         }
+      }
+      return;
+   }
+
+   // 2. Track live post-entry bid/ask extreme continuously while position is open
+   if(openCnt > 0)
+   {
+      double bid = SymbolInfoDouble(g_symNQ, SYMBOL_BID);
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         if(g_pos.SelectByIndex(i) && g_pos.Magic() == MAGIC_NQ_ER && g_pos.Symbol() == g_symNQ)
+         {
+            if(g_nqer_extreme <= 0.0) g_nqer_extreme = g_pos.PriceOpen();
+            if(g_pos.PositionType() == POSITION_TYPE_BUY && bid > g_nqer_extreme)
+               g_nqer_extreme = bid;
+            else if(g_pos.PositionType() == POSITION_TYPE_SELL && bid > 0.0 && bid < g_nqer_extreme)
+               g_nqer_extreme = bid;
+            break;
+         }
+      }
+   }
+
+   // 3. M5 boundary events (Trailing Stop update, Inside-Channel Rearm, and Entry Signal)
+   datetime curBar = iTime(g_symNQ, PERIOD_M5, 0);
+   if(curBar == 0 || curBar == g_lastBar_NQ_ER) return;
+   if(!IsMarketSessionOpen(g_symNQ)) return;
+
+   double atr14 = CalcNqM5Atr14Sma(g_symNQ);
+   int digits = (int)SymbolInfoInteger(g_symNQ, SYMBOL_DIGITS);
+
+   // 3a. Update 3.5 * ATR14 trailing stop strictly on completed M5 boundary (stops only tighten)
+   if(openCnt > 0 && atr14 > 0.0)
+   {
+      double hi1 = iHigh(g_symNQ, PERIOD_M5, 1);
+      double lo1 = iLow(g_symNQ, PERIOD_M5, 1);
+      double minDist = (double)SymbolInfoInteger(g_symNQ, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(g_symNQ, SYMBOL_POINT);
+      double pt = SymbolInfoDouble(g_symNQ, SYMBOL_POINT);
+      double bid = SymbolInfoDouble(g_symNQ, SYMBOL_BID);
+      double ask = SymbolInfoDouble(g_symNQ, SYMBOL_ASK);
+
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         if(g_pos.SelectByIndex(i) && g_pos.Magic() == MAGIC_NQ_ER && g_pos.Symbol() == g_symNQ)
+         {
+            double curSL = g_pos.StopLoss();
+            if(g_pos.PositionType() == POSITION_TYPE_BUY)
+            {
+               if(hi1 > g_nqer_extreme) g_nqer_extreme = hi1;
+               double candSL = NormalizeDouble(g_nqer_extreme - 3.5 * atr14, digits);
+               if(candSL > curSL + pt * 5.0 && candSL < bid - minDist)
+               {
+                  g_trade.SetExpertMagicNumber(MAGIC_NQ_ER);
+                  if(g_trade.PositionModify(g_pos.Ticket(), candSL, 0.0))
+                     GlobalVariableSet(pfx + "NQER_EXT", g_nqer_extreme);
+               }
+            }
+            else
+            {
+               if(lo1 > 0.0 && (g_nqer_extreme <= 0.0 || lo1 < g_nqer_extreme)) g_nqer_extreme = lo1;
+               double candSL = NormalizeDouble(g_nqer_extreme + 3.5 * atr14, digits);
+               if((curSL <= 0.0 || candSL < curSL - pt * 5.0) && candSL > ask + minDist)
+               {
+                  g_trade.SetExpertMagicNumber(MAGIC_NQ_ER);
+                  if(g_trade.PositionModify(g_pos.Ticket(), candSL, 0.0))
+                     GlobalVariableSet(pfx + "NQER_EXT", g_nqer_extreme);
+               }
+            }
+         }
+      }
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   // Outside NY RTH window [09:40, 15:55): wait until session open + 09:30 open formed
+   if(nyMinNow < 580 || nyMinNow >= 955)
+   {
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   // Rebuild 14-day Noise cache once today's 09:30 NY open is available
+   if(g_nqer_cache_ymd != todayYmd || g_nqer_todayOp0930 <= 0.0 || g_nqer_prevCl1600 <= 0.0)
+      RebuildNqErSessionCache(todayYmd);
+
+   if(g_nqer_todayOp0930 <= 0.0 || g_nqer_prevCl1600 <= 0.0)
+   {
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   // Determine completed signal bar [shift=1] NY completion minute
+   datetime sigCloseNy = ServerToNyTime(iTime(g_symNQ, PERIOD_M5, 1)) + 300;
+   MqlDateTime dtSig;
+   TimeToStruct(sigCloseNy, dtSig);
+   int sigYmd = dtSig.year * 10000 + dtSig.mon * 100 + dtSig.day;
+   int sigMin = dtSig.hour * 60 + dtSig.min;
+   if(sigYmd != todayYmd || sigMin < 580 || sigMin > 955)
+   {
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   int slot = sigMin / 5;
+   double m = (slot >= 116 && slot <= 191) ? g_nqer_mNoise[slot] : 0.0;
+   if(m <= 0.0)
+   {
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   double upper = MathMax(g_nqer_todayOp0930, g_nqer_prevCl1600) * (1.0 + m);
+   double lower = MathMin(g_nqer_todayOp0930, g_nqer_prevCl1600) * (1.0 - m);
+   double cl1 = iClose(g_symNQ, PERIOD_M5, 1);
+
+   // 3b. Rearm after inside-channel M5 close while flat
+   if(!g_nqer_armed && cl1 <= upper && cl1 >= lower)
+   {
+      g_nqer_armed = true;
+      GlobalVariableSet(pfx + "NQER_ARM", 1.0);
+   }
+
+   // 3c. Entry window: 09:40 inclusive to 15:00 exclusive NY (580 <= sigMin < 900)
+   if(!g_nqer_armed || sigMin >= 900 || atr14 < 1.0)
+   {
+      g_lastBar_NQ_ER = curBar;
+      return;
+   }
+
+   double ema16[];
+   ArraySetAsSeries(ema16, true);
+   if(CopyBuffer(g_hNQER_Ema16, 0, 0, 5, ema16) < 5) return;
+
+   int hiIdx = iHighest(g_symNQ, PERIOD_M5, MODE_HIGH, 8, 2);
+   int loIdx = iLowest(g_symNQ, PERIOD_M5, MODE_LOW, 8, 2);
+   if(hiIdx < 0 || loIdx < 0) return;
+   double hi8 = iHigh(g_symNQ, PERIOD_M5, hiIdx);
+   double lo8 = iLow(g_symNQ, PERIOD_M5, loIdx);
+
+   double er20 = CalcNqM5Er20(g_symNQ);
+   double gap  = g_nqer_todayOp0930 - g_nqer_prevCl1600;
+   if(er20 <= 0.40) { g_lastBar_NQ_ER = curBar; return; }
+
+   bool bull = (gap > 0.0) && (cl1 > ema16[1]) && (ema16[1] > ema16[4]) && (cl1 > hi8) && (cl1 > upper);
+   bool bear = (gap < 0.0) && (cl1 < ema16[1]) && (ema16[1] < ema16[4]) && (cl1 < lo8) && (cl1 < lower);
+   if(!bull && !bear) { g_lastBar_NQ_ER = curBar; return; }
+
+   double risk = MathMax(2.0 * atr14, 2.5);
+   double weight = InpNqErRiskPct / 100.0;
+   ENUM_ORDER_TYPE ot = bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+
+   if(OpenMarketTrade(g_symNQ, ot, risk, 0.0, weight, MAGIC_NQ_ER, "N1_NQ_M5_ER20"))
+   {
+      g_lastBar_NQ_ER = curBar;
+      if(CountPositions(MAGIC_NQ_ER) > 0)
+      {
+         g_nqer_armed = false;
+         g_nqer_extreme = bull ? SymbolInfoDouble(g_symNQ, SYMBOL_ASK) : SymbolInfoDouble(g_symNQ, SYMBOL_BID);
+         GlobalVariableSet(pfx + "NQER_ARM", 0.0);
+         GlobalVariableSet(pfx + "NQER_EXT", g_nqer_extreme);
+      }
+   }
+}
+
+//+------------------------------------------------------------------+
 //| Expert initialization                                            |
 //+------------------------------------------------------------------+
 int OnInit()
@@ -913,7 +1364,7 @@ int OnInit()
       Print("WARNING: Account is not in Hedge mode! XAUUSD (E1/E3/E9), NQ (E2/E8), US500 (E5/E10), and BTCUSD (C1/C2) require Hedge mode to stay independent.");
 
    g_symGold = (InpEnable_GM || InpEnable_G1H || InpEnable_XAU_MR) ? ResolveSymbol(InpSymGold, "XAUUSD", "GOLD", "XAUUSD.r", "") : "";
-   g_symNQ   = (InpEnable_NQ || InpEnable_NQ_MR)                     ? ResolveSymbol(InpSymNQ, "NAS100", "US100", "NDX", "USTEC") : "";
+   g_symNQ   = (InpEnable_NQ || InpEnable_NQ_MR || InpEnable_NQ_ER) ? ResolveSymbol(InpSymNQ, "NAS100", "US100", "NDX", "USTEC") : "";
    g_symDAX  = InpEnable_DAX                                         ? ResolveSymbol(InpSymDAX, "DAX30", "GER40", "DAX40", "GER30") : "";
    g_symSPX  = (InpEnable_SPX || InpEnable_SPX_MR)                   ? ResolveSymbol(InpSymSPX, "SPX500", "SP500", "US500", "") : "";
    g_symJPX  = InpEnable_JPX                                         ? ResolveSymbol(InpSymJPX, "JPN225", "NI225", "JP225", "JPXJPY") : "";
@@ -938,6 +1389,7 @@ int OnInit()
       g_hNQMR_Bands = iBands(g_symNQ, PERIOD_H4, 25, 0, 2.50, PRICE_CLOSE);
       g_hNQMR_Adx   = iADX(g_symNQ, PERIOD_H4, 14);
       g_hNQMR_Atr   = iATR(g_symNQ, PERIOD_H4, 14);
+      g_hNQER_Ema16 = iMA(g_symNQ, PERIOD_M5,  16, 0, MODE_EMA, PRICE_CLOSE);
    }
    if(g_symDAX != "")
    {
@@ -974,7 +1426,7 @@ int OnInit()
    }
 
    if(g_symGold != "") { g_lastBar_GM = iTime(g_symGold, PERIOD_D1, 0); g_lastBar_G1H = iTime(g_symGold, PERIOD_H1, 0); g_lastBar_XAU_MR = iTime(g_symGold, PERIOD_H1, 0); }
-   if(g_symNQ   != "") { g_lastBar_NQ = iTime(g_symNQ, PERIOD_M15, 0);  g_lastBar_NQ_MR = iTime(g_symNQ, PERIOD_H4, 0); }
+   if(g_symNQ   != "") { g_lastBar_NQ = iTime(g_symNQ, PERIOD_M15, 0);  g_lastBar_NQ_MR = iTime(g_symNQ, PERIOD_H4, 0); g_lastBar_NQ_ER = iTime(g_symNQ, PERIOD_M5, 0); }
    if(g_symDAX  != "") g_lastBar_DAX = iTime(g_symDAX,  PERIOD_M15, 0);
    if(g_symSPX  != "") { g_lastBar_SPX = iTime(g_symSPX, PERIOD_H4, 0); g_lastBar_SPX_MR = iTime(g_symSPX, PERIOD_H4, 0); }
    if(g_symJPX  != "") g_lastBar_JPX = iTime(g_symJPX,  PERIOD_M30, 0);
@@ -1002,8 +1454,26 @@ int OnInit()
       GlobalVariableSet(pfx + "HALT", 0.0);
    }
 
+   // Restore persisted N1 (NQ M5 Noise-ER20) daily arming & extreme
+   MqlDateTime dtNyInit;
+   TimeToStruct(ServerToNyTime(TimeCurrent()), dtNyInit);
+   int nyYmdInit = dtNyInit.year * 10000 + dtNyInit.mon * 100 + dtNyInit.day;
+   if(GlobalVariableCheck(pfx + "NQER_YMD") && (int)GlobalVariableGet(pfx + "NQER_YMD") == nyYmdInit)
+   {
+      g_nqer_ymd     = nyYmdInit;
+      g_nqer_armed   = (!GlobalVariableCheck(pfx + "NQER_ARM") || GlobalVariableGet(pfx + "NQER_ARM") > 0.5);
+      g_nqer_extreme = GlobalVariableCheck(pfx + "NQER_EXT") ? GlobalVariableGet(pfx + "NQER_EXT") : 0.0;
+   }
+   else
+   {
+      g_nqer_ymd = nyYmdInit; g_nqer_armed = true; g_nqer_extreme = 0.0;
+      GlobalVariableSet(pfx + "NQER_YMD", (double)g_nqer_ymd);
+      GlobalVariableSet(pfx + "NQER_ARM", 1.0);
+      GlobalVariableSet(pfx + "NQER_EXT", 0.0);
+   }
+
    EventSetTimer(5);
-   PrintFormat("ConfigE 11-Engine EA v4.30 Initialized | Mult=%.2fx | Rule=%d | Regime=%d | Guard=$%.0f (Anchor=$%.2f) | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s BTC=%s",
+   PrintFormat("ConfigE 12-Engine EA v4.40 Initialized | Mult=%.2fx | Rule=%d | Regime=%d | Guard=$%.0f (Anchor=$%.2f) | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s BTC=%s",
                GetActiveMultiplier(), (int)InpPropRuleMode, (int)InpRegimeMode, InpDailyMaxLossUsd, g_dayStartEquity,
                g_symGold, g_symNQ, g_symDAX, g_symSPX, g_symJPX, g_symEUR, g_symBTC);
    return INIT_SUCCEEDED;
@@ -1015,7 +1485,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   int handles[31];
+   int handles[32];
    handles[0]=g_hGM_Ema20;    handles[1]=g_hGM_Ema50;
    handles[2]=g_hNQ_EmaF;     handles[3]=g_hNQ_EmaS;     handles[4]=g_hNQ_Atr;
    handles[5]=g_hG1H_EmaF;    handles[6]=g_hG1H_EmaS;
@@ -1028,7 +1498,8 @@ void OnDeinit(const int reason)
    handles[25]=g_hSPXMR_Bands;handles[26]=g_hSPXMR_Atr;
    handles[27]=g_hBTC1_Ema20; handles[28]=g_hBTC1_Atr14;
    handles[29]=g_hBTC2_Ema15; handles[30]=g_hBTC2_Atr14;
-   for(int i = 0; i < 31; i++)
+   handles[31]=g_hNQER_Ema16;
+   for(int i = 0; i < 32; i++)
       if(handles[i] != INVALID_HANDLE) IndicatorRelease(handles[i]);
    Comment("");
 }
@@ -1144,30 +1615,35 @@ void RunEngines()
       ProcessKeltnerBreakoutEngine(g_symBTC, PERIOD_H4, g_hBTC2_Ema15, g_hBTC2_Atr14,
                                    3.0, 2.0, 0.0025, 3.0, 0.0015, true, MAGIC_BTC_C2, g_lastBar_BTC_C2, "C2_BTC_4h_KC");
 
+   // N1 (Engine 12): NQ M5 Noise-ER20 + Cash Gap Alignment (0.25% flat, 3.5xATR14 trail, 15:55 NY EOD)
+   ProcessNQNoiseER20();
+
    if(InpDrawDashboard)
    {
       double eq = AccountInfoDouble(ACCOUNT_EQUITY);
       double gmRisk = GetRiskDollars(0.0035);
       double emaRisk = GetRiskDollars(0.0015);
+      double n1Risk = GetRiskDollars(InpNqErRiskPct / 100.0);
       Comment(StringFormat(
-         "CONFIG E 11-ENGINE (9E + BTC C1/C2) v4.30 | %s | Rule: %s | Regime: %s\n"
-         "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | Base/BTC Risk: $%.0f | NewsGuard: %s\n"
+         "CONFIG E 12-ENGINE (11E + N1 M5 NOISE-ER20 GAP) v4.40 | %s | Rule: %s | Regime: %s\n"
+         "Mode Mult: %.2fx (%s) | GM: $%.0f | Base/BTC: $%.0f | N1(ER20): $%.0f | NewsGuard: %s\n"
          "Equity: $%.2f | 00:00 Anchor: $%.2f | DayDrop: $%.2f / $%.0f\n"
-         "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d) | BTC:%s (%dC1+%dC2)\n"
-         "Gold D1=%d pos + %d lim | Broker Time: %s",
+         "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR+%dN1) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d) | BTC:%s (%dC1+%dC2)\n"
+         "Gold D1=%d pos + %d lim | N1 Armed:%s Gap:%.1f | Broker Time: %s",
          (InpMode >= MODE_5ERS_SWEET_P1 && InpMode <= MODE_5ERS_SAFE_FD ? "The5ers High Stakes" : "Prop / Personal"),
          (InpPropRuleMode == PROP_RULE_NONE ? "OFF" : (InpPropRuleMode == PROP_RULE_A ? "Rule A" : (InpPropRuleMode == PROP_RULE_B ? "Rule B (No CrossIdx/SameSym Hedge)" : "Rule C"))),
-         (InpRegimeMode == REGIME_BASELINE_9E ? "Baseline 9E" : (InpRegimeMode == REGIME_R6_SMA50_TILT ? "R6 SMA50 Tilt (1.20/0.65)" : "R5 Prop-Shield (Binary SMA50)")),
+         (InpRegimeMode == REGIME_BASELINE_9E ? "Baseline" : (InpRegimeMode == REGIME_R6_SMA50_TILT ? "R6 SMA50 Tilt (1.20/0.65)" : "R5 Prop-Shield (Binary SMA50)")),
          GetActiveMultiplier(), (IsFixedCapitalMode() ? "Fixed Prop" : "Compounding"),
-         gmRisk, emaRisk, (InpUseNewsGuard ? StringFormat("+/-%dm", InpNewsBufferMin) : "OFF"),
+         gmRisk, emaRisk, n1Risk, (InpUseNewsGuard ? StringFormat("+/-%dm", InpNewsBufferMin) : "OFF"),
          eq, g_dayStartEquity, (g_dayStartEquity - eq), InpDailyMaxLossUsd,
          g_symGold, CountPositions(MAGIC_G1H), CountPositions(MAGIC_XAU_MR),
-         g_symNQ, CountPositions(MAGIC_NQ), CountPositions(MAGIC_NQ_MR),
+         g_symNQ, CountPositions(MAGIC_NQ), CountPositions(MAGIC_NQ_MR), CountPositions(MAGIC_NQ_ER),
          g_symDAX, CountPositions(MAGIC_DAX),
          g_symSPX, CountPositions(MAGIC_SPX), CountPositions(MAGIC_SPX_MR),
          g_symJPX, CountPositions(MAGIC_JPX), g_symEUR, CountPositions(MAGIC_EUR),
          g_symBTC, CountPositions(MAGIC_BTC_C1), CountPositions(MAGIC_BTC_C2),
-         CountPositions(MAGIC_GM), CountPendingOrders(MAGIC_GM), TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)
+         CountPositions(MAGIC_GM), CountPendingOrders(MAGIC_GM),
+         (g_nqer_armed ? "YES" : "NO"), (g_nqer_todayOp0930 - g_nqer_prevCl1600), TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)
       ));
    }
 }
