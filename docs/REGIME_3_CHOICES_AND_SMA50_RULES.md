@@ -20,9 +20,19 @@ All 3 versions trade the exact same `9` engines (`E1–E7` Trend/Breakout + `E8�
 
 | Version | MT5 EA Enum (`InpRegimeMode`) | Rule for Trend (`E1–E7`) | Rule for MR (`E8–E9`) | Best Use Case |
 | :--- | :--- | :--- | :--- | :--- |
-| **Choice 1: `Baseline 9E`** | `REGIME_BASELINE_9E (0)` | `1.00×` weight on all signals (`No Filter`) | `1.00×` | Zero extra parameters; max trade frequency |
-| **Choice 2: `R6 SMA50 Tilt` ★** | `REGIME_R6_SMA50_TILT (1)` | **`1.20×` weight** when aligned w/ `D1 SMA(50)`, **`0.65×` weight** when counter | `1.00×` | **Overall winner** (`IS/OOS/Fwd`, Personal `1.0×/1.5×`, AND The5ers `Safe` **`0/0` blows**) |
-| **Choice 3: `R5 Prop-Shield`** | `REGIME_R5_PROP_SHIELD (2)` | **`1.00×` weight** when aligned w/ `D1 SMA(50)`, **`0.00×` (Skip)** when counter | `1.00×` | Lowest drawdown (`-7.2%` to `-8.0%`) & **`81%–89%`** prop pass rate (`0/0` blows on `Sweet`), slower pass time |
+| **Choice 1: `Baseline 9E`** | `REGIME_BASELINE_9E (0)` | `1.00×` base weight (`0.35%` GM / `0.15%` others) | `1.00×` (`0.15%`) | Zero extra parameters; max trade frequency |
+| **Choice 2: `R6 SMA50 Tilt` ★** | `REGIME_R6_SMA50_TILT (1)` | **`1.20×` base** (`0.42%` GM / `0.18%` Trend) when aligned w/ `D1 SMA(50)`, **`0.65×` base** (`0.2275%` GM / `0.0975%` Trend) when counter | `1.00×` (`0.15%`) | **Overall winner** (`IS/OOS/Fwd`, Personal `1.0×/1.5×`, AND The5ers `Safe` **`0/0` blows**) |
+| **Choice 3: `R5 Prop-Shield`** | `REGIME_R5_PROP_SHIELD (2)` | **`1.00×` base** (`0.35%` / `0.15%`) when aligned w/ `D1 SMA(50)`, **`0.00×` (Skip)** when counter | `1.00×` (`0.15%`) | Lowest drawdown (`-7.2%` to `-8.0%`) & **`81%–89%`** prop pass rate (`0/0` blows on `Sweet`), slower pass time |
+
+### Exact `%` Risk Per Trade (`1.0× Base` vs `1.5× Personal` vs `The5ers Safe / Sweet`)
+Yes — **all simulations keep our core `0.35%` (`E1 Gold Manip`) and `0.15%` (`E2–E9`) base risk per trade.** The `1.20×` / `0.65×` / `0.00×` numbers are simply regime multipliers applied *on top of* those base percentages:
+
+| Mode & Preset | Choice 1 (`Baseline 9E`) | Choice 2 (`R6 Tilt`: Aligned / Counter) | Choice 3 (`R5 Shield`: Aligned / Counter) |
+| :--- | :---: | :---: | :---: |
+| **`1.0×` Personal Safe Base** *(or `5ers Safe Funded`)* | `E1: 0.350%` \| `E2–E9: 0.150%` | `E1: 0.420% / 0.228%` \| `E2–E7: 0.180% / 0.098%` \| `E8–E9: 0.150%` | `E1: 0.350% / 0%` \| `E2–E7: 0.150% / 0%` \| `E8–E9: 0.150%` |
+| **`1.25×` Personal Sweet** *(or `5ers Sweet Funded / Safe P2`)* | `E1: 0.438%` \| `E2–E9: 0.188%` | `E1: 0.525% / 0.284%` \| `E2–E7: 0.225% / 0.122%` \| `E8–E9: 0.188%` | `E1: 0.438% / 0%` \| `E2–E7: 0.188% / 0%` \| `E8–E9: 0.188%` |
+| **`1.50×` Personal Mildly Risky** *(or `5ers Safe P1 / Sweet P2`)* | `E1: 0.525%` \| `E2–E9: 0.225%` | `E1: 0.630% / 0.341%` \| `E2–E7: 0.270% / 0.146%` \| `E8–E9: 0.225%` | `E1: 0.525% / 0%` \| `E2–E7: 0.225% / 0%` \| `E8–E9: 0.225%` |
+| **`2.00×` `5ers Sweet P1`** | `E1: 0.700%` \| `E2–E9: 0.300%` | `E1: 0.840% / 0.455%` \| `E2–E7: 0.360% / 0.195%` \| `E8–E9: 0.300%` | `E1: 0.700% / 0%` \| `E2–E7: 0.300% / 0%` \| `E8–E9: 0.300%` |
 
 > **Why `D1 SMA(50)` Works (`+0.245 R / PF 1.30` vs `+0.139 R / PF 1.15`):** Trend/Breakout trades aligned with the 50-day macro slope deliver nearly double the expectancy (`+$104,578` on `2,484` trades) of counter-SMA50 trend trades (`+$49,295` on `2,348` trades). Choice 2 keeps profitable counter-trend trades at `0.65×` while tilting `1.20×` into macro alignment; Choice 3 cuts counter-trend completely to immunize daily drawdown.
 
