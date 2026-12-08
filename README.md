@@ -1,13 +1,18 @@
-# Multi-Asset Systematic Alpha Portfolio (`Global Indices, Metals & G10 FX | 2015–Nov 2026`)
+# Multi-Asset Systematic Alpha Portfolio (`Indices, Metals, FX & Crypto | 2015–Nov 2026`)
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Real Swap 9E Trades](https://img.shields.io/badge/9E__ruleB__trades-4%2C271-green.svg)]()
-[![Swap-Adjusted Sharpe](https://img.shields.io/badge/swap__adj__sharpe-1.33-brightgreen.svg)]()
+[![11E Total Trades](https://img.shields.io/badge/11E__portfolio-6%2C121__trades-green.svg)]()
+[![Swap-Adjusted Sharpe](https://img.shields.io/badge/11E__personal__sharpe-1.95-brightgreen.svg)]()
 [![MT5 Tested](https://img.shields.io/badge/MT5__ICMarkets__2025--26-PF__1.17-blue.svg)]()
-[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.22__0__errors-blue.svg)]()
+[![MQL5 Live Engine](https://img.shields.io/badge/MQL5__EA-v4.30__11E__0__errors-blue.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-An institutional, zero-lookahead, **swap-adjusted `9-Engine` (`Rule B` anti-hedge) & `10-Engine` systematic trading framework** across **6 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), and G10 FX (**`EURUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years).
+An institutional, zero-lookahead, **swap-adjusted `11-Engine` (`9E` + `BTC C1 & C2`, `Rule B` anti-hedge)** systematic trading framework across **7 international markets** — US Equity Indices (**`NQ`**, **`SPX500`**), European Equities (**`DE40 / DAX`**), Asia-Pacific Equities (**`JPXJPY / Nikkei 225`**), Precious Metals (**`XAUUSD / Gold`**), G10 FX (**`EURUSD`**), and Crypto (**`BTCUSD`**) — spanning **`2015-01-01` to `2026-11-13`** (`11.86` years; `BTCUSD` `2018–2026`).
+
+> **New `v4.30` (`11E = 9E + BTC C1/C2`) Production Release:**  
+> Adding two validated `BTCUSD` Keltner Channel breakout engines (`C1: 1H KC(20,3.0) BOTH 6R`, `N=480`, `PF 1.54 CFD` / `1.63 Exch` | `C2: 4H KC(15,3.0) LONG 3R`, `N=82`, `PF 2.58 CFD`) verified on `1m` data (`0.01–0.02R` diff), `7×7` plateaus, `RR×SL` grids (`21/21` green), blind `2018–21 -> 2022–26` walk-forward (`14/15` green), and `0/11` decaying engines (`t = +6.54`):
+> - **Personal `ICMarkets MT5` (`Unrestricted`, `BTCUSD CFD Base`):** Choice 2 (`R6 Tilt`) rises to **`$824,636`** (`-8.3%` `1H` DD) at `1.0×` (`$625,622`, `22.99%` CAGR, `1.95` Sharpe on `2018–26`) and **`$2,228,684`** (`-12.2%` DD) at `1.5×` *(or `$2,384,711` on Exchange Perp)*.
+> - **The5ers High Stakes (`Rule B` + `Strict $4k Cap` + `CFD Base`):** Choice 2 `Safe` hits **`+$226,585`** (`0/0` blows, `$500k` tier, `94.7%` daily-buy pass), Choice 2 `Sweet` hits `+$204,681` (`$8,284` 1-Yr MC med, `84.9%` pass, `113.1d` med), and Choice 3 `Sweet` hits **`+$264,031`** (`$792k` `3×`, **`0/0` blows**, `96.3%` pass, `$500k` tier)! See [`docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md`](docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md).
 
 > **Zero-Illusion Reality Check (Read First!):**  
 > Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and `XAUUSD` `$7/lot` ECN commissions. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E`** and benchmarked **both production versions** with **all realistic frictions** (`Spreads + $7/lot EURUSD & $7.05/lot XAUUSD ECN Comm + Empirical Directional MT5 Swaps incl. 3× Wed + 1H Continuous Floating Equity`):
@@ -162,7 +167,7 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ## 6. Production MetaTrader 5 Execution Engine & Reproducibility
 
-- **Live Multi-Symbol MQL5 EA (`v4.22`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) defaults to **`9E` (`E10 SPX MR` disabled)** with selectable **`ENUM_REGIME_MODE`** (`REGIME_BASELINE_9E`, **`REGIME_R6_SMA50_TILT` ★ `1.20×/0.65×`**, `REGIME_R5_PROP_SHIELD`), **`Rule B` anti-hedging** (`PROP_RULE_NONE` for Personal / `PROP_RULE_B` for Prop), `IsMarketSessionOpen()` + `10018` rollover retry, `±5 min` news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily guard, `OrderCalcMargin`, and spread rollover protection.
+- **Live Multi-Symbol MQL5 EA (`v4.30`, `0 errors, 0 warnings`):** [`mt5/ConfigE_10Engine_Master_EA.mq5`](mt5/ConfigE_10Engine_Master_EA.mq5) defaults to **`11E` (`9E` + `BTC C1` + `BTC C2`, with `E10 SPX MR` disabled)**, selectable **`ENUM_REGIME_MODE`** (`REGIME_BASELINE_9E`, **`REGIME_R6_SMA50_TILT` ★ `1.20×/0.65×`**, `REGIME_R5_PROP_SHIELD`), **`Rule B` anti-hedging** (`PROP_RULE_NONE` for Personal / `PROP_RULE_B` for Prop across all 11 engines incl. `BTCUSD`), `IsMarketSessionOpen()` + `10018` rollover retry, `±5 min` news filtering, `GlobalVariable`-persisted `00:00 max(Balance, Equity)` daily guard, `OrderCalcMargin`, and spread rollover protection.
 
 ```bash
 pip install -r requirements.txt
@@ -181,6 +186,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 ```
 
 ### Detailed Research Documentation
+- **NEW — `11E` (`9E + BTC C1 & C2`) Forensic Validation, Rolling Daily-Buy Eval Pass Times & Competition EA Runbook:** [`docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md`](docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md)
 - **3 Final Regime Choices & `D1 SMA(50)` Overlay Rules (`Baseline` vs. `R6 Tilt` ★ vs. `R5 Prop-Shield`):** [`docs/REGIME_3_CHOICES_AND_SMA50_RULES.md`](docs/REGIME_3_CHOICES_AND_SMA50_RULES.md) — Exact rules, `Personal $100K` + `The5ers` ledgers, `v4.22` inputs, and Volatility/Momentum screening results.
 - **Personal `$100K` Report (`Version B Unrestricted` vs. `Version A Rule B`, All Real Frictions & Monthly Ledgers):** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md)
 - **Dynamic `%` Risk vs. Proportional Fixed-Lot Sizing Audit:** [`docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md`](docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md) — Exact broker lot tables, `1H` DD & Sharpe comparison (`1.42` vs `0.98`), and why ATR `%` risk dominates on both Personal & The5ers.

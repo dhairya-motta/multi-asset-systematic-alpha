@@ -1,10 +1,10 @@
 //+------------------------------------------------------------------+
 //|                               ConfigE_10Engine_Master_EA.mq5     |
-//|   10-Engine Multi-Asset Trend, Manipulation & Mean-Reversion     |
-//| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) |
+//|   11-Engine Multi-Asset Trend, Manipulation, MR & Crypto Suite   |
+//| XAU(D1+H1+H1MR) | USTEC(M15+H4MR) | DE40(M15) | US500(H4+H4MR) | JP225(M30) | EURUSD(H1) | BTC(H1 KC+H4 KC) |
 //+------------------------------------------------------------------+
-#property copyright "Dhairya Motta — Config E 9E/10E Portfolio"
-#property version   "4.22"
+#property copyright "Dhairya Motta — Config E 11-Engine (9E + BTC C1/C2) Portfolio"
+#property version   "4.30"
 #property strict
 
 #include <Trade\Trade.mqh>
@@ -73,18 +73,21 @@ input string InpSymDAX  = "DE40";   // Germany 40 Symbol (DE40 / GER40)
 input string InpSymSPX  = "US500";  // S&P 500 Symbol (US500 / SPX500)
 input string InpSymJPX  = "JP225";  // Nikkei 225 Symbol (JP225 / JPN225 / NI225)
 input string InpSymEUR  = "EURUSD"; // EUR/USD Symbol (EURUSD)
+input string InpSymBTC  = "BTCUSD"; // Bitcoin Symbol (BTCUSD / BTCUSDT / BITCOIN)
 
 input group "=== ENGINE TOGGLES & MAGIC NUMBERS ==="
-input bool InpEnable_GM     = true; // Enable E1: Gold Daily Manipulation (D1/72h)
-input bool InpEnable_NQ     = true; // Enable E2: NQ 15m EMA 60/180 10RR LongOnly
-input bool InpEnable_G1H    = true; // Enable E3: Gold 1H EMA 5/35 4RR LongOnly
-input bool InpEnable_DAX    = true; // Enable E4: DAX 15m EMA 25/40 8RR BothDirs
-input bool InpEnable_SPX    = true; // Enable E5: SPX 4h EMA 25/50 6RR LongOnly
-input bool InpEnable_JPX    = true; // Enable E6: JPX 30m EMA 5/15 10RR LongOnly
-input bool InpEnable_EUR    = true; // Enable E7: EURUSD 1h EMA 30/50 4RR BothDirs
-input bool InpEnable_NQ_MR  = true; // Enable E8: NQ 4h BB(25,2.5)+ADX<25 3RR BothDirs
+input bool InpEnable_GM     = true;  // Enable E1: Gold Daily Manipulation (D1/72h)
+input bool InpEnable_NQ     = true;  // Enable E2: NQ 15m EMA 60/180 10RR LongOnly
+input bool InpEnable_G1H    = true;  // Enable E3: Gold 1H EMA 5/35 4RR LongOnly
+input bool InpEnable_DAX    = true;  // Enable E4: DAX 15m EMA 25/40 8RR BothDirs
+input bool InpEnable_SPX    = true;  // Enable E5: SPX 4h EMA 25/50 6RR LongOnly
+input bool InpEnable_JPX    = true;  // Enable E6: JPX 30m EMA 5/15 10RR LongOnly
+input bool InpEnable_EUR    = true;  // Enable E7: EURUSD 1h EMA 30/50 4RR BothDirs
+input bool InpEnable_NQ_MR  = true;  // Enable E8: NQ 4h BB(25,2.5)+ADX<25 3RR BothDirs
 input bool InpEnable_XAU_MR = true;  // Enable E9: Gold 1H BB(30,1.75)+SMA200 Snap 3RR BothDirs
-input bool InpEnable_SPX_MR = false; // Enable E10: SPX 4H BB(30,2.50) (Disabled in 9E: -86% swap drag on CFDs)
+input bool InpEnable_SPX_MR = false; // Enable E10: SPX 4H BB(30,2.50) (Disabled in 9E: -86% swap drag)
+input bool InpEnable_BTC_C1 = true;  // Enable C1: BTC 1H Keltner(20,3.0) BOTH 6RR
+input bool InpEnable_BTC_C2 = true;  // Enable C2: BTC 4H Keltner(15,3.0) LONG 3RR
 
 #define MAGIC_GM      61001
 #define MAGIC_NQ      61002
@@ -96,6 +99,8 @@ input bool InpEnable_SPX_MR = false; // Enable E10: SPX 4H BB(30,2.50) (Disabled
 #define MAGIC_NQ_MR   61008
 #define MAGIC_XAU_MR  61009
 #define MAGIC_SPX_MR  61010
+#define MAGIC_BTC_C1  61011
+#define MAGIC_BTC_C2  61012
 
 CTrade        g_trade;
 CPositionInfo g_pos;
@@ -108,6 +113,7 @@ string g_symDAX  = "";
 string g_symSPX  = "";
 string g_symJPX  = "";
 string g_symEUR  = "";
+string g_symBTC  = "";
 
 // Indicator handles
 int g_hGM_Ema20    = INVALID_HANDLE, g_hGM_Ema50    = INVALID_HANDLE;
@@ -120,6 +126,8 @@ int g_hEUR_EmaF    = INVALID_HANDLE, g_hEUR_EmaS    = INVALID_HANDLE, g_hEUR_Atr
 int g_hNQMR_Bands  = INVALID_HANDLE, g_hNQMR_Adx    = INVALID_HANDLE, g_hNQMR_Atr  = INVALID_HANDLE;
 int g_hXAUMR_Bands = INVALID_HANDLE, g_hXAUMR_Sma200= INVALID_HANDLE, g_hXAUMR_Atr = INVALID_HANDLE;
 int g_hSPXMR_Bands = INVALID_HANDLE, g_hSPXMR_Atr   = INVALID_HANDLE;
+int g_hBTC1_Ema20  = INVALID_HANDLE, g_hBTC1_Atr14  = INVALID_HANDLE;
+int g_hBTC2_Ema15  = INVALID_HANDLE, g_hBTC2_Atr14  = INVALID_HANDLE;
 
 // Last processed bar timestamps
 datetime g_lastBar_GM     = 0;
@@ -132,6 +140,8 @@ datetime g_lastBar_EUR    = 0;
 datetime g_lastBar_NQ_MR  = 0;
 datetime g_lastBar_XAU_MR = 0;
 datetime g_lastBar_SPX_MR = 0;
+datetime g_lastBar_BTC_C1 = 0;
+datetime g_lastBar_BTC_C2 = 0;
 
 // Daily floating drawdown tracker (persisted via GlobalVariables)
 int      g_guardDayYMD     = -1;
@@ -172,6 +182,11 @@ bool IsMarketSessionOpen(const string sym)
    return false;
 }
 
+bool IsPortfolioMagic(long magic)
+{
+   return (magic >= MAGIC_GM && magic <= MAGIC_BTC_C2);
+}
+
 bool IsAntiHedgeBlocked(const string sym, ENUM_ORDER_TYPE otype, string &reason)
 {
    reason = "";
@@ -187,7 +202,7 @@ bool IsAntiHedgeBlocked(const string sym, ENUM_ORDER_TYPE otype, string &reason)
    {
       if(!g_pos.SelectByIndex(i)) continue;
       long mg = g_pos.Magic();
-      if(mg < MAGIC_GM || mg > MAGIC_SPX_MR) continue;
+      if(!IsPortfolioMagic(mg)) continue;
 
       string pSym   = g_pos.Symbol();
       bool   pLong  = (g_pos.PositionType() == POSITION_TYPE_BUY);
@@ -333,11 +348,16 @@ bool IsMeanReversionMagic(long magic)
    return (magic == MAGIC_NQ_MR || magic == MAGIC_XAU_MR || magic == MAGIC_SPX_MR);
 }
 
+bool IsFlatWeightMagic(long magic)
+{
+   return (IsMeanReversionMagic(magic) || magic == MAGIC_BTC_C1 || magic == MAGIC_BTC_C2);
+}
+
 // Strict zero-lookahead D-1 close vs D1 SMA(50) regime multiplier for Trend/Breakout (E1-E7)
-// MR engines (E8-E10) always retain 1.00x; returns 0.00 to block counter-trend entries in REGIME_R5_PROP_SHIELD.
+// MR engines (E8-E10) and Crypto Keltner engines (C1-C2) always retain 1.00x; returns 0.00 to block counter-trend entries in REGIME_R5_PROP_SHIELD.
 double GetRegimeRiskMult(const string sym, ENUM_ORDER_TYPE otype, long magic)
 {
-   if(InpRegimeMode == REGIME_BASELINE_9E || IsMeanReversionMagic(magic))
+   if(InpRegimeMode == REGIME_BASELINE_9E || IsFlatWeightMagic(magic))
       return 1.00;
    if(sym == "" || InpRegimeSmaLen <= 1)
       return 1.00;
@@ -466,7 +486,7 @@ void EmergencyFlattenAll(const string reason)
       if(g_ord.SelectByIndex(i))
       {
          long mg = g_ord.Magic();
-         if(mg >= MAGIC_GM && mg <= MAGIC_SPX_MR)
+         if(IsPortfolioMagic(mg))
             g_trade.OrderDelete(g_ord.Ticket());
       }
    }
@@ -475,7 +495,7 @@ void EmergencyFlattenAll(const string reason)
       if(g_pos.SelectByIndex(i))
       {
          long mg = g_pos.Magic();
-         if(mg >= MAGIC_GM && mg <= MAGIC_SPX_MR)
+         if(IsPortfolioMagic(mg))
          {
             g_trade.SetExpertMagicNumber(mg);
             g_trade.PositionClose(g_pos.Ticket());
@@ -843,12 +863,54 @@ void ProcessGoldManipulation()
 }
 
 //+------------------------------------------------------------------+
+//| Helper: Process Keltner Channel Breakout Engine (C1 / C2)        |
+//|   Exact parity w/ Python: Close crosses outside EMA +/- k * ATR  |
+//+------------------------------------------------------------------+
+void ProcessKeltnerBreakoutEngine(const string sym, ENUM_TIMEFRAMES tf, int hEma, int hAtr,
+                                  double kMult, double slAtrMult, double minSlPct, double rrTarget,
+                                  double baseWeight, bool longOnly, long magic, datetime &lastBar, const string tag)
+{
+   if(sym == "" || hEma == INVALID_HANDLE || hAtr == INVALID_HANDLE) return;
+
+   datetime curBar = iTime(sym, tf, 0);
+   if(curBar == 0 || curBar == lastBar) return;
+   if(!IsMarketSessionOpen(sym)) return;
+
+   if(CountPositions(magic) > 0) { lastBar = curBar; return; }
+
+   double ema[], atr[];
+   ArraySetAsSeries(ema, true);
+   ArraySetAsSeries(atr, true);
+   if(CopyBuffer(hEma, 0, 0, 3, ema) < 3 || CopyBuffer(hAtr, 0, 0, 3, atr) < 3) return;
+
+   double cl1 = iClose(sym, tf, 1);
+   double cl2 = iClose(sym, tf, 2);
+   if(cl1 <= 0.0 || cl2 <= 0.0) return;
+
+   double up1 = ema[1] + kMult * atr[1];
+   double up2 = ema[2] + kMult * atr[2];
+   double dn1 = ema[1] - kMult * atr[1];
+   double dn2 = ema[2] - kMult * atr[2];
+
+   bool bull = (cl2 <= up2) && (cl1 > up1);
+   bool bear = (!longOnly) && (cl2 >= dn2) && (cl1 < dn1);
+   if(!bull && !bear) { lastBar = curBar; return; }
+
+   double op0 = iOpen(sym, tf, 0);
+   if(op0 <= 0.0) op0 = SymbolInfoDouble(sym, SYMBOL_BID);
+   double risk = MathMax(slAtrMult * atr[1], op0 * minSlPct);
+
+   if(OpenMarketTrade(sym, bull ? ORDER_TYPE_BUY : ORDER_TYPE_SELL, risk, rrTarget, baseWeight, magic, tag))
+      lastBar = curBar;
+}
+
+//+------------------------------------------------------------------+
 //| Expert initialization                                            |
 //+------------------------------------------------------------------+
 int OnInit()
 {
    if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
-      Print("WARNING: Account is not in Hedge mode! XAUUSD (E1/E3/E9), NQ (E2/E8), and US500 (E5/E10) require Hedge mode to stay independent.");
+      Print("WARNING: Account is not in Hedge mode! XAUUSD (E1/E3/E9), NQ (E2/E8), US500 (E5/E10), and BTCUSD (C1/C2) require Hedge mode to stay independent.");
 
    g_symGold = (InpEnable_GM || InpEnable_G1H || InpEnable_XAU_MR) ? ResolveSymbol(InpSymGold, "XAUUSD", "GOLD", "XAUUSD.r", "") : "";
    g_symNQ   = (InpEnable_NQ || InpEnable_NQ_MR)                     ? ResolveSymbol(InpSymNQ, "NAS100", "US100", "NDX", "USTEC") : "";
@@ -856,6 +918,7 @@ int OnInit()
    g_symSPX  = (InpEnable_SPX || InpEnable_SPX_MR)                   ? ResolveSymbol(InpSymSPX, "SPX500", "SP500", "US500", "") : "";
    g_symJPX  = InpEnable_JPX                                         ? ResolveSymbol(InpSymJPX, "JPN225", "NI225", "JP225", "JPXJPY") : "";
    g_symEUR  = InpEnable_EUR                                         ? ResolveSymbol(InpSymEUR, "EURUSD", "EURUSD+", "EURUSDm", "") : "";
+   g_symBTC  = (InpEnable_BTC_C1 || InpEnable_BTC_C2)                ? ResolveSymbol(InpSymBTC, "BTCUSD", "BTCUSDT", "BTC/USD", "BITCOIN") : "";
 
    if(g_symGold != "")
    {
@@ -902,6 +965,13 @@ int OnInit()
       g_hEUR_EmaS = iMA(g_symEUR, PERIOD_H1, 50, 0, MODE_EMA, PRICE_CLOSE);
       g_hEUR_Atr  = iATR(g_symEUR, PERIOD_H1, 14);
    }
+   if(g_symBTC != "")
+   {
+      g_hBTC1_Ema20 = iMA(g_symBTC, PERIOD_H1, 20, 0, MODE_EMA, PRICE_CLOSE);
+      g_hBTC1_Atr14 = iATR(g_symBTC, PERIOD_H1, 14);
+      g_hBTC2_Ema15 = iMA(g_symBTC, PERIOD_H4, 15, 0, MODE_EMA, PRICE_CLOSE);
+      g_hBTC2_Atr14 = iATR(g_symBTC, PERIOD_H4, 14);
+   }
 
    if(g_symGold != "") { g_lastBar_GM = iTime(g_symGold, PERIOD_D1, 0); g_lastBar_G1H = iTime(g_symGold, PERIOD_H1, 0); g_lastBar_XAU_MR = iTime(g_symGold, PERIOD_H1, 0); }
    if(g_symNQ   != "") { g_lastBar_NQ = iTime(g_symNQ, PERIOD_M15, 0);  g_lastBar_NQ_MR = iTime(g_symNQ, PERIOD_H4, 0); }
@@ -909,6 +979,7 @@ int OnInit()
    if(g_symSPX  != "") { g_lastBar_SPX = iTime(g_symSPX, PERIOD_H4, 0); g_lastBar_SPX_MR = iTime(g_symSPX, PERIOD_H4, 0); }
    if(g_symJPX  != "") g_lastBar_JPX = iTime(g_symJPX,  PERIOD_M30, 0);
    if(g_symEUR  != "") g_lastBar_EUR = iTime(g_symEUR,  PERIOD_H1,  0);
+   if(g_symBTC  != "") { g_lastBar_BTC_C1 = iTime(g_symBTC, PERIOD_H1, 0); g_lastBar_BTC_C2 = iTime(g_symBTC, PERIOD_H4, 0); }
 
    // Restore persisted daily anchor from GlobalVariables so VPS restarts keep exact The5ers 00:00 cap
    MqlDateTime dt;
@@ -932,9 +1003,9 @@ int OnInit()
    }
 
    EventSetTimer(5);
-   PrintFormat("ConfigE 10-Engine EA v4.10 Initialized | Mult=%.2fx | Rule=%d | Guard=$%.0f (Anchor=$%.2f) | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s",
-               GetActiveMultiplier(), (int)InpPropRuleMode, InpDailyMaxLossUsd, g_dayStartEquity,
-               g_symGold, g_symNQ, g_symDAX, g_symSPX, g_symJPX, g_symEUR);
+   PrintFormat("ConfigE 11-Engine EA v4.30 Initialized | Mult=%.2fx | Rule=%d | Regime=%d | Guard=$%.0f (Anchor=$%.2f) | Syms: Au=%s NQ=%s DAX=%s SPX=%s JPX=%s EUR=%s BTC=%s",
+               GetActiveMultiplier(), (int)InpPropRuleMode, (int)InpRegimeMode, InpDailyMaxLossUsd, g_dayStartEquity,
+               g_symGold, g_symNQ, g_symDAX, g_symSPX, g_symJPX, g_symEUR, g_symBTC);
    return INIT_SUCCEEDED;
 }
 
@@ -944,7 +1015,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   int handles[27];
+   int handles[31];
    handles[0]=g_hGM_Ema20;    handles[1]=g_hGM_Ema50;
    handles[2]=g_hNQ_EmaF;     handles[3]=g_hNQ_EmaS;     handles[4]=g_hNQ_Atr;
    handles[5]=g_hG1H_EmaF;    handles[6]=g_hG1H_EmaS;
@@ -955,7 +1026,9 @@ void OnDeinit(const int reason)
    handles[19]=g_hNQMR_Bands; handles[20]=g_hNQMR_Adx;   handles[21]=g_hNQMR_Atr;
    handles[22]=g_hXAUMR_Bands;handles[23]=g_hXAUMR_Sma200;handles[24]=g_hXAUMR_Atr;
    handles[25]=g_hSPXMR_Bands;handles[26]=g_hSPXMR_Atr;
-   for(int i = 0; i < 27; i++)
+   handles[27]=g_hBTC1_Ema20; handles[28]=g_hBTC1_Atr14;
+   handles[29]=g_hBTC2_Ema15; handles[30]=g_hBTC2_Atr14;
+   for(int i = 0; i < 31; i++)
       if(handles[i] != INVALID_HANDLE) IndicatorRelease(handles[i]);
    Comment("");
 }
@@ -1061,19 +1134,29 @@ void RunEngines()
    // E10: SPX 4H BB(30,2.50) Snap-Back 2RR Both-Dirs (2.5x ATR min 2pt, 300-bar max hold)
    ProcessSPXMeanReversion();
 
+   // C1: BTC 1H Keltner Breakout EMA(20) +/- 3.0*ATR(14) BOTH 6RR (2.0x ATR min 0.25% SL)
+   if(InpEnable_BTC_C1)
+      ProcessKeltnerBreakoutEngine(g_symBTC, PERIOD_H1, g_hBTC1_Ema20, g_hBTC1_Atr14,
+                                   3.0, 2.0, 0.0025, 6.0, 0.0015, false, MAGIC_BTC_C1, g_lastBar_BTC_C1, "C1_BTC_1h_KC");
+
+   // C2: BTC 4H Keltner Breakout EMA(15) +/- 3.0*ATR(14) LONG 3RR (2.0x ATR min 0.25% SL)
+   if(InpEnable_BTC_C2)
+      ProcessKeltnerBreakoutEngine(g_symBTC, PERIOD_H4, g_hBTC2_Ema15, g_hBTC2_Atr14,
+                                   3.0, 2.0, 0.0025, 3.0, 0.0015, true, MAGIC_BTC_C2, g_lastBar_BTC_C2, "C2_BTC_4h_KC");
+
    if(InpDrawDashboard)
    {
       double eq = AccountInfoDouble(ACCOUNT_EQUITY);
       double gmRisk = GetRiskDollars(0.0035);
       double emaRisk = GetRiskDollars(0.0015);
       Comment(StringFormat(
-         "CONFIG E 9E/10E MASTER EA v4.22 | %s | Rule: %s | Regime: %s\n"
-         "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | EMA/MR Risk: $%.0f | NewsGuard: %s\n"
+         "CONFIG E 11-ENGINE (9E + BTC C1/C2) v4.30 | %s | Rule: %s | Regime: %s\n"
+         "Mode Mult: %.2fx (%s) | GM Risk: $%.0f | Base/BTC Risk: $%.0f | NewsGuard: %s\n"
          "Equity: $%.2f | 00:00 Anchor: $%.2f | DayDrop: $%.2f / $%.0f\n"
-         "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d)\n"
+         "Symbols -> Gold:%s (%d+%dMR) | NQ:%s (%d+%dMR) | DAX:%s (%d) | SPX:%s (%d+%dMR) | JPX:%s (%d) | EUR:%s (%d) | BTC:%s (%dC1+%dC2)\n"
          "Gold D1=%d pos + %d lim | Broker Time: %s",
          (InpMode >= MODE_5ERS_SWEET_P1 && InpMode <= MODE_5ERS_SAFE_FD ? "The5ers High Stakes" : "Prop / Personal"),
-         (InpPropRuleMode == PROP_RULE_NONE ? "OFF" : (InpPropRuleMode == PROP_RULE_A ? "Rule A" : (InpPropRuleMode == PROP_RULE_B ? "Rule B (No CrossIdx Hedge)" : "Rule C"))),
+         (InpPropRuleMode == PROP_RULE_NONE ? "OFF" : (InpPropRuleMode == PROP_RULE_A ? "Rule A" : (InpPropRuleMode == PROP_RULE_B ? "Rule B (No CrossIdx/SameSym Hedge)" : "Rule C"))),
          (InpRegimeMode == REGIME_BASELINE_9E ? "Baseline 9E" : (InpRegimeMode == REGIME_R6_SMA50_TILT ? "R6 SMA50 Tilt (1.20/0.65)" : "R5 Prop-Shield (Binary SMA50)")),
          GetActiveMultiplier(), (IsFixedCapitalMode() ? "Fixed Prop" : "Compounding"),
          gmRisk, emaRisk, (InpUseNewsGuard ? StringFormat("+/-%dm", InpNewsBufferMin) : "OFF"),
@@ -1083,6 +1166,7 @@ void RunEngines()
          g_symDAX, CountPositions(MAGIC_DAX),
          g_symSPX, CountPositions(MAGIC_SPX), CountPositions(MAGIC_SPX_MR),
          g_symJPX, CountPositions(MAGIC_JPX), g_symEUR, CountPositions(MAGIC_EUR),
+         g_symBTC, CountPositions(MAGIC_BTC_C1), CountPositions(MAGIC_BTC_C2),
          CountPositions(MAGIC_GM), CountPendingOrders(MAGIC_GM), TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)
       ));
    }
