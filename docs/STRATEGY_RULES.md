@@ -1,10 +1,11 @@
-# 10-Engine Config E: Verified Strategy Execution Rules (`2015 – Nov 2026`)
+# `11-Engine` Config E (`9E + BTC C1 & C2`): Complete Strategy Specifications (`2015 – Nov 2026`)
 
-All **10 portfolio engines** (`5,907` trades across `2015-01-01` to `2026-11-13`) execute strictly on `entry_bar + 1` open (or untouched limit midpoint on Gold Daily Manipulation), deduct native asset friction, cap limit Take-Profits at target `tpp` (no positive gap artifacts), and enforce adverse stop-gap slippage at bar open.
+All **11 active portfolio engines** (**`E1–E7` FX/Gold/Index Trend & Manipulation + `E8–E9` Mean Reversion + `C1–C2` BTC Keltner Breakouts**, `6,121` combined trades across `2015-01-01` to `2026-11-13`) execute strictly on `entry_bar + 1` open (or untouched limit midpoint on Gold Daily Manipulation), deduct native broker friction (spreads, commissions, directional overnight swaps incl. `3×` Wednesday/weekend rollovers), cap limit Take-Profits at target `tpp`, and enforce adverse stop-gap slippage at bar open.
+*(Legacy `E10 SPX 4H BB30` is disabled by default in `v4.30` due to `-86%` CFD swap drag.)*
 
 ---
 
-## Active Portfolio Engines (`7 Trend/Manipulation + 3 Mean-Reversion`)
+## Active Portfolio Engines (`11 Active = 9E + 2 Crypto`)
 
 ### 1. Gold Daily Manipulation (`XAUUSD`)
 - **Signal:** Daily outside bar (`Low[i] < Low[i-1]` and `High[i] > High[i-1]`) aligned with `EMA(20)` vs `EMA(50)`.
@@ -60,22 +61,35 @@ All **10 portfolio engines** (`5,907` trades across `2015-01-01` to `2026-11-13`
 - **Plateau & Edge:** **`26/49` (`53.1%`)** of `Length 10–50 × StdDev 1.5–3.0` stays 3-way green (`Med PF 1.18`), centered `3×3` has `7/9` green (`IS 1.09 / Blind OOS1 1.37 / Forward 1.46`, Stressed `+78.0 R`, `Corr_8E = +0.10`).
 - **Risk & Stats:** **`0.15%`** | `554` trades | `31.0%` WR | **`+92.1 R`** (`PF 1.23`).
 
-### 10. SPX `4H` Bollinger Band `30/2.50` Snap-Back (`2RR`) *(Mean Reversion)*
-- **Setup:** `4h` 24h continuous `SPX500`, **Both Directions (Long + Short)**:
-  - **Entry (`open[i]`):** Long if `Close[i-2] < LowerBB(30, 2.50)` **and** `Close[i-1] >= LowerBB(30, 2.50)`; Short if `Close[i-2] > UpperBB(30, 2.50)` **and** `Close[i-1] <= UpperBB(30, 2.50)`.
-- **Stop, Target & Friction:** `max(2.5 × Wilder ATR(14), 2.0 pts)` SL | **`1:2.0 R`** capped limit TP (`300`-bar max hold) | **`0.60 pt`** base (`1.00 pt` stressed).
-- **Plateau & Edge:** **`13/49` (`26.5%`)** 3-way green with `7/9` centered `3×3` block (`IS 1.22 / Blind OOS1 1.08 / Forward 1.40`, Stressed `+35.9 R`, `Corr_8E = +0.02`).
-- **Risk & Stats:** **`0.15%`** | `317` trades | `38.2%` WR | **`+39.6 R`** (`PF 1.20`).
+### 10. `C1` — Bitcoin `1H` Keltner Channel Breakout (`BTCUSD` `BOTH`, `6RR`) *(Active in `v4.30` — `MAGIC 61011`)*
+- **Setup:** `1h` continuous `BTCUSD` (`24/7`, `Sat 22:50–00:10 EET` broker pause handled cleanly), **Both Directions (`LONG` + `SHORT`)**:
+  - **Keltner Bands:** `EMA(20)` ± `3.0 × Wilder ATR(14)`.
+  - **Entry (`open[i]`):** `LONG` if `Close[i-2] <= Upper[i-2]` **and** `Close[i-1] > Upper[i-1]`; `SHORT` if `Close[i-2] >= Lower[i-2]` **and** `Close[i-1] < Lower[i-1]`.
+- **Stop, Target & Friction:** `max(2.0 × Wilder ATR(14), 0.25% of Entry)` SL | **`1:6.0 R`** capped limit TP (no `max_hold`) | **`CFD Base`** (`0.15%` RT spread+comm + `20%/yr` swap 7d/wk BOTH sides; on The5ers: `0.12%` RT comm + `0.05%` spread).
+- **Anti-Overfitting & `1m` Verification (`2018–2026`):** `1m` vs `5m` diff = `+0.01 R` across `183` Live (`24–26`) trades; `40/48` (`83.3%`) `7×7` neighbors green under `CFD_BASE` swaps; `21/21` `SL × RR` variants (`2R–10R`) profitable (`PF 1.11–1.59`); beats `100/100` random monkeys; `2018–26` **All `9/9` years profitable (`CFD Base`)**, `IS PF 1.73 / OOS PF 1.47 / Live 24–26 PF 1.43`; `0` statistical edge decay (`t = +3.56, p < 0.001`).
+- **Risk & Stats (`2018–2026`):** **`0.15%`** (`$150` @ `1.0×`, flat `1.00×` across Choice 1/2/3) | `480` trades (`4.5/mo` Rule B) | `24.0%` WR | **`+230.2 R`** (`PF 1.54` `CFD Base`; `+259.2 R / PF 1.63` Exchange Perp).
+
+### 11. `C2` — Bitcoin `4H` Keltner Channel Breakout (`BTCUSD` `LONG`, `3RR`) *(Active in `v4.30` — `MAGIC 61012`)*
+- **Setup:** `4h` continuous `BTCUSD`, **`LONG` Only**:
+  - **Keltner Band:** `EMA(15) + 3.0 × Wilder ATR(14)`.
+  - **Entry (`open[i]`):** `LONG` if `Close[i-2] <= Upper[i-2]` **and** `Close[i-1] > Upper[i-1]`.
+- **Stop, Target & Friction:** `max(2.0 × Wilder ATR(14), 0.25% of Entry)` SL | **`1:3.0 R`** capped limit TP | **`CFD Base`** friction (`20%/yr` swap + `0.15%–0.17%` RT comm+spread).
+- **Anti-Overfitting & Blind Walk-Forward (`2018–2026`):** `1m` vs `5m` diff = `+0.02 R` (`26` Live trades); **`40/40` (`100%`)** valid `7×7` neighbors green (`Med PF 1.80`); `21/21` `SL × RR` combinations hit `PF 1.95–3.08`; ranked `#5/576` purely in `2018–2021` train and delivered **`PF 2.24 (+34.9 R)`** in blind unseen `2022–2026`; beats `100/100` random monkeys (`t = +3.97, p < 0.001`).
+- **Risk & Stats (`2018–2026`):** **`0.15%`** (`$150` @ `1.0×`, flat `1.00×` across Choice 1/2/3) | `82` trades (`0.7/mo` Rule B) | `50.0%` WR | **`+72.1 R`** (`PF 2.58` `CFD Base`; `+74.0 R / PF 2.65` Exchange Perp).
+
+### Disabled / Rejected Counterparts (`E10` & `C3–C6`)
+- **`E10` — SPX `4H` BB `30/2.50` Snap-Back (`2RR`):** Gross `+39.6 R` (`317` trades, `38.2%` WR), but **disabled (`InpEnable_SPX_MR = false`)** because multi-day index overnight swaps ate `-86%` of edge (`11E` beats `12E` even on a Swap-Free Pro account: `+$309.2k` `0/0` blows vs `+$288.8k` `1/0` blow).
+- **`C3–C6` & Crypto `MACD` (`0/58`):** Discarded during forensic validation due to `1m` wick slippage (`C3` `-8.89 R` drop & Top-10 outlier collapse), sparse `7×7` 3-way plateaus (`C4/C5`), or `3–4` year CFD swap drawdown stretches (`C6`).
 
 ---
 
-## Portfolio Regime & Anti-Hedge Rules (`v4.22` — `3 Final Choices`)
-- **Active `9E` Production Subset:** Disables `E10 SPX 4H BB30` (`-86%` swap drag on CFDs); runs `E1–E7` Trend/Manipulation + `E8–E9` Mean Reversion.
+## Portfolio Regime & Anti-Hedge Rules (`v4.30` — `3 Final Choices`)
+- **Active `11E` Production Portfolio:** Runs `E1–E7` Trend/Manipulation + `E8–E9` Mean Reversion + **`C1–C2` BTC Keltner Breakouts** (`E10` disabled; **`PROP_RULE_B`** blocks same-symbol hedges across `BTCUSD` `C1/C2` and cross-index hedges).
 - **D1 `SMA(50)` Macro Regime Overlay (`ENUM_REGIME_MODE` on strictly completed `[D-1]` daily close):**
-  1. **Choice 1 (`REGIME_BASELINE_9E`):** `1.00×` weight on all `E1–E9` trades.
-  2. **Choice 2 (`REGIME_R6_SMA50_TILT` ★):** On Trend/Breakout (`E1–E7`), scales risk to **`1.20×`** when aligned with `D1_Close[1] > D1_SMA50[1]` (`<` for Shorts) and **`0.65×`** when counter (`E8–E9` remain `1.00×`). Lifts Personal `1.0×` Sharpe `1.42 → 1.45` (`1H DD -13.8% → -10.0%`) and The5ers `Safe` to **`$183,165` (`0/0` blows)**.
-  3. **Choice 3 (`REGIME_R5_PROP_SHIELD`):** Binary — `E1–E7` enter **`1.00×`** ONLY when aligned with `D1 SMA(50)` (`0.00×` skip when counter; `E8–E9` remain `1.00×`), yielding **`81%–89%`** prop eval pass odds and **`$174,051`** (`0/0` blows) on The5ers `Sweet`.
-- Full rules, matrices & ledgers: [`REGIME_3_CHOICES_AND_SMA50_RULES.md`](REGIME_3_CHOICES_AND_SMA50_RULES.md).
+  1. **Choice 1 (`REGIME_BASELINE_9E`):** `1.00×` weight on all `11` engines (`Personal 1.0×`: `$792,410`, `-10.9%` `1H` DD).
+  2. **Choice 2 (`REGIME_R6_SMA50_TILT` ★):** On Trend/Breakout (`E1–E7`), scales risk to **`1.20×`** when aligned with `D1_Close[1] > D1_SMA50[1]` (`<` for Shorts) and **`0.65×`** when counter (`E8–E9` and `C1–C2` remain `1.00×`). Best for **Personal** (`$824,636`, `-8.3%` `1H` DD, `2018–26` Sharpe `1.95`; `1.5×`: `$2,228,684` at `-12.2%` DD) & **The5ers `Safe`** (`+$226,737` Standard / `+$293,381` Swap-Free / `+$689,381` w/ Salary, `0/0` blows).
+  3. **Choice 3 (`REGIME_R5_PROP_SHIELD` ★ for `Sweet` Prop):** Binary — `E1–E7` enter **`1.00×`** ONLY when aligned with `D1 SMA(50)` (`0.00×` skip when counter; `E8–E9` and `C1–C2` remain `1.00×`), delivering **`96.3%`** clean daily-buy pass & **`0/0` blows** on The5ers `Sweet` (`+$258,370` Standard / `+$309,174` Swap-Free / **`+$725,174`** w/ Fixed Salary).
+- Full rules, matrices & ledgers: [`CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md`](CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md) | [`REGIME_3_CHOICES_AND_SMA50_RULES.md`](REGIME_3_CHOICES_AND_SMA50_RULES.md).
 
 ---
 
