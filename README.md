@@ -167,6 +167,7 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 ```bash
 pip install -r requirements.txt
 python scripts/run_dual_version_personal_and_ruleb_audit.py # Personal $100k: Unrestricted (No Rule B) vs Rule B (All Frictions)
+python scripts/run_lot_vs_pct_risk_audit.py                # Dynamic % Risk vs Proportional Fixed-Lot Sizing Audit (Full Frictions)
 python scripts/run_9e_realistic_audit.py            # Realistic 9E Rule B + Real CFD Swaps + Strict $4k Cap MC
 python scripts/run_the5ers_rule_b_audit.py          # The5ers High Stakes + Rule B (1H Ledger, Cohorts & MC)
 python scripts/run_full_portfolio_audit.py          # Unlevered 1x-4x compounding & constrained allocation tiers
@@ -180,6 +181,7 @@ python scripts/run_10engine_overfitting_monkey_audit.py # 191-Portfolio Jitter, 
 
 ### Detailed Research Documentation
 - **Personal `$100K` Report (`Version B Unrestricted` vs. `Version A Rule B`, All Real Frictions & Monthly Ledgers):** [`docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md`](docs/PERSONAL_100K_UNRESTRICTED_VS_RULE_B.md)
+- **Dynamic `%` Risk vs. Proportional Fixed-Lot Sizing Audit:** [`docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md`](docs/LOT_SIZING_VS_PCT_RISK_AUDIT.md) — Exact broker lot tables, `1H` DD & Sharpe comparison (`1.42` vs `0.98`), and why ATR `%` risk dominates on both Personal & The5ers.
 - **Zero-Illusion Backtesting Playbook ("Holy Grail" Anti-Hype Guide):** [`docs/BACKTESTING_HOLY_GRAIL.md`](docs/BACKTESTING_HOLY_GRAIL.md) — Data hygiene, lookahead prevention, CFD overnight swap reality checks (`-41%` gross drag), MT5 Strategy Tester reconciliation, overfitting/plateau validation, and the 4-gate pre-live checklist.
 - **The5ers High Stakes (`4%/8%`, Strict `$4k` Cap) `9E` Monthly Ledgers, Pass Times & Scaling:** [`docs/THE5ERS_HIGH_STAKES_RULE_B.md`](docs/THE5ERS_HIGH_STAKES_RULE_B.md) — Swap-adjusted `9E` **`$146,482` (`Sweet`) / `$122,993` (`Safe`)** `1H` continuous net with Month-End payouts & Scaling.
 - Forensic Audits, Overfitting & Darwinex VaR Benchmark: [`docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md`](docs/FORENSIC_AUDIT_AND_ROBUSTNESS.md)

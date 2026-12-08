@@ -5,6 +5,7 @@
 
 * **Version A (`Prop-Safe Rule B` — `4,271` trades):** Blocks any new entry opposing an open position on the same asset OR any equity index (`NQ`, `SPX500`, `DE40`, `JPXJPY`) — required for strict prop-firm anti-hedge compliance (`PROP_RULE_B` in MT5 EA `v4.21`).
 * **Version B (`Unrestricted / No Rule B` — `5,559` trades):** All `9` engines trade independently with **zero anti-hedge block** (`PROP_RULE_NONE` in MT5 EA `v4.21`), allowing all `1,288` opposing cross-index/gold signals to act as natural portfolio hedges on a personal raw-spread brokerage account.
+* **Why Dynamic `%` Risk Beats Fixed-Lot Sizing (`Sharpe 1.42 vs 0.98–0.99`):** See the dedicated Fixed-Lot vs `%`-Risk comparison in [`LOT_SIZING_VS_PCT_RISK_AUDIT.md`](LOT_SIZING_VS_PCT_RISK_AUDIT.md).
 
 ---
 
