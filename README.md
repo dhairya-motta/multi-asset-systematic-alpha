@@ -12,7 +12,9 @@ An institutional, zero-lookahead, **swap-adjusted `11-Engine` (`9E` + `BTC C1 & 
 > **New `v4.30` (`11E = 9E + BTC C1/C2`) Production Release:**  
 > Adding two validated `BTCUSD` Keltner Channel breakout engines (`C1: 1H KC(20,3.0) BOTH 6R`, `N=480`, `PF 1.54 CFD` / `1.63 Exch` | `C2: 4H KC(15,3.0) LONG 3R`, `N=82`, `PF 2.58 CFD`) verified on `1m` data (`0.01–0.02R` diff), `7×7` plateaus, `RR×SL` grids (`21/21` green), blind `2018–21 -> 2022–26` walk-forward (`14/15` green), and `0/11` decaying engines (`t = +6.54`):
 > - **Personal `ICMarkets MT5` (`Unrestricted`, `BTCUSD CFD Base`):** Choice 2 (`R6 Tilt`) rises to **`$824,636`** (`-8.3%` `1H` DD) at `1.0×` (`$625,622`, `22.99%` CAGR, `1.95` Sharpe on `2018–26`) and **`$2,228,684`** (`-12.2%` DD) at `1.5×` *(or `$2,384,711` on Exchange Perp)*.
-> - **The5ers High Stakes (`Rule B` + `Strict $4k Cap` + `CFD Base`):** Choice 2 `Safe` hits **`+$226,585`** (`0/0` blows, `$500k` tier, `94.7%` daily-buy pass), Choice 2 `Sweet` hits `+$204,681` (`$8,284` 1-Yr MC med, `84.9%` pass, `113.1d` med), and Choice 3 `Sweet` hits **`+$264,031`** (`$792k` `3×`, **`0/0` blows**, `96.3%` pass, `$500k` tier)! See [`docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md`](docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md).
+> - **The5ers High Stakes (`Rule B` + `Strict $4k Cap` + `Nov 30, 2026` Exact Rules):**
+  - *Standard Swaps ON:* Choice 3 (`R5 Shield`) `Sweet` hits **`+$258,370`** (`$775k` `3×`, **`0/0` blows**, `$500k` tier, `96.3%` daily-buy pass, `25.9` trades/mo); Choice 2 `Safe` hits **`+$226,737`** (`0/0`, `$500k`, `94.7%` pass, `36.1` trades/mo); Choice 2 `Sweet` hits `+$204,771` (`84.9%` pass, `113.1d` med).
+  - *Swap-Free PRO Stage (`help@the5ers.com`) + Official Fixed Salary (`+$4k/mo @ $350k`, `+$10k/mo @ $500k`):* Choice 3 `Sweet` reaches **`+$309,174` Trading (`$927.5k` `3×`, `0/0`) + `+$416,000` Salary = `+$725,174` (`$2.18M` @ `3×`)**; Choice 2 `Safe` reaches **`+$293,381` Trading + `+$396,000` Salary = `+$689,381` (`$2.07M` @ `3×`)**! Peak margin used (`1:2` BTC / `1:25` Indices) = `26.9%–37.8%`. See [`docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md`](docs/CRYPTO_11E_PORTFOLIO_AND_VALIDATION.md).
 
 > **Zero-Illusion Reality Check (Read First!):**  
 > Earlier pre-swap `10E` research (`$1,089,953`, `22.30%` CAGR, `1.99` Sharpe) omitted **CFD overnight financing swaps on Indices & Gold** and `XAUUSD` `$7/lot` ECN commissions. After auditing directly on **`ICMarketsSC-Demo` MT5 Strategy Tester (`2025.01–2026.11`, `848` trades, `18.3M` ticks)** — where real CFD swaps deducted **`-$24,972` (`41%` of gross profit)** — we pruned swap-crushed `E10` (`-86%` carry loss) to **`9E`** and benchmarked **both production versions** with **all realistic frictions** (`Spreads + $7/lot EURUSD & $7.05/lot XAUUSD ECN Comm + Empirical Directional MT5 Swaps incl. 3× Wed + 1H Continuous Floating Equity`):
@@ -171,6 +173,8 @@ To validate intraday tail safety under strict institutional risk mandates (`-$5,
 
 ```bash
 pip install -r requirements.txt
+python scripts/run_the5ers_nov2026_exact_audit.py       # 11E Exact Nov 2026 The5ers Spec (Swap-Free Pro, $350k/$500k Salary & Margin)
+python scripts/run_11e_daily_eval_and_freq_audit.py     # 11E Rolling Daily-Buy Eval Pass Times, 5k MC & Trade Frequency
 python scripts/run_regime_choices_audit.py                # 3 Final Choices: Baseline 9E vs R6 SMA50 Tilt vs R5 Prop-Shield
 python scripts/run_dual_version_personal_and_ruleb_audit.py # Personal $100k: Unrestricted (No Rule B) vs Rule B (All Frictions)
 python scripts/run_lot_vs_pct_risk_audit.py                # Dynamic % Risk vs Proportional Fixed-Lot Sizing Audit (Full Frictions)
